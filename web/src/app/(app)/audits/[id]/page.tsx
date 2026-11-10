@@ -308,6 +308,7 @@ export default async function AuditDetailPage({
             <p className="text-sm text-muted-foreground">
               {host} · run {run.id.slice(0, 8)} · {caseDate} ·{" "}
               <span className="font-medium text-foreground">{caseStatus}</span>
+              {total > 0 ? ` · ${achieved}/${total} reached goal` : null}
             </p>
             {axeFindings.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -334,6 +335,22 @@ export default async function AuditDetailPage({
             ) : null}
           </div>
         </div>
+        {run.task_definition ? null : (
+          <p className="max-w-2xl text-sm text-muted-foreground" data-testid="run-goal-note">
+            <span className="label-mono mr-2 text-foreground">No task set</span>
+            These personas tried their built-in goals (work out what the site offers, find what it costs or how to
+            start), not a flow you chose. Read a block as &ldquo;unclear to a stranger&rdquo;, not as a broken flow.
+            {run.project_id ? (
+              <>
+                {" "}
+                <Link href={`/projects/${run.project_id}#task-to-test`} className="text-link">
+                  Set a task
+                </Link>{" "}
+                and retest for a verdict on the flow you care about.
+              </>
+            ) : null}
+          </p>
+        )}
         {errorMessage && (
           <p className="text-sm text-destructive" role="alert">
             {errorMessage}
