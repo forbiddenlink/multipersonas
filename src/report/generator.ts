@@ -80,6 +80,13 @@ function shortPath(url: string): string {
   }
 }
 
+// Table cell values (selectors, URLs) come from the scanned site, so a hostile page
+// could break out of a markdown table or inject markdown. Flatten each cell.
+function cell(s: string, max = 200): string {
+  // Escape backslashes first, so a value ending in `\` cannot cancel the `\|` that follows.
+  return s.replace(/\\/g, "\\\\").replace(/[\r\n]+/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|").slice(0, max);
+}
+
 /**
  * One entry per axe rule, listing the elements it matched.
  *
@@ -361,6 +368,7 @@ export function generateScanReport(
   skipped: string[] = [],
   suppressions?: SuppressionOutcome,
   brokenLinks: BrokenLink[] = [],
+  needsReview: Finding[] = [],
 ): string {
   const groups = groupAxeByRule(axeFindings);
   const lines: string[] = [];
@@ -391,7 +399,19 @@ export function generateScanReport(
     lines.push("");
     lines.push("| Link | Status | Linked from |");
     lines.push("|---|:---:|---|");
-    for (const b of brokenLinks) lines.push(`| \`${shortPath(b.url)}\` | ${b.status} | \`${shortPath(b.foundOn)}\` |`);
+    for (const b of brokenLinks) lines.push(`| \`${cell(shortPath(b.url))}\` | ${b.status} | \`${cell(shortPath(b.foundOn))}\` |`);
+    lines.push("");
+  }
+  if (needsReview.length > 0) {
+    lines.push(`## Needs review (${needsReview.length})`);
+    lines.push("");
+    lines.push("axe could not decide these on its own, so a person has to check them. They are not counted as accessibility defects and do not affect the gate.");
+    lines.push("");
+    lines.push("| Rule | Element | Seen on |");
+    lines.push("|---|---|---|");
+    for (const f of needsReview) {
+      lines.push(`| \`${cell(f.ruleId ?? f.title)}\`: ${cell(f.title)} | \`${cell(f.target ?? "")}\` | ${(f.seenOn ?? [f.pageUrl]).map((u) => `\`${cell(shortPath(u))}\``).join(", ")} |`);
+    }
     lines.push("");
   }
   if (suppressions) lines.push(...renderSuppressions(suppressions));

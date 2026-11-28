@@ -1,5 +1,5 @@
 import { launchAuditBrowser } from "../security/browser.js";
-import { runAxeScan, mergeAxeFindings } from "../agent/axe-scan.js";
+import { runAxeScanDetailed, mergeAxeFindings } from "../agent/axe-scan.js";
 import type { Finding } from "../agent/engine.js";
 import { assertUrlAllowed, isUrlAllowed, assertRequestAllowed } from "../security/url-guard.js";
 import { guardedRoute, assertLandedUrlAllowed } from "../security/redirect-guard.js";
@@ -37,6 +37,11 @@ export interface CrawlResult {
    * the crawl carries on. Transient failures (429, 5xx, timeouts) still abort.
    */
   brokenLinks: BrokenLink[];
+  /**
+   * axe "incomplete" results: rules axe could not decide on its own. Reported for a
+   * person to check, never counted as defects, graded or gated.
+   */
+  needsReview: Finding[];
 }
 
 export interface BrokenLink {
@@ -71,6 +76,7 @@ export async function crawl(entryUrl: string, options: CrawlOptions = {}): Promi
   const findings: Finding[] = [];
   const visited: string[] = [];
   const brokenLinks: BrokenLink[] = [];
+  const needsReview: Finding[] = [];
   const foundOn = new Map<string, string>();
   const seen = new Set<string>([normalise(entry.href)]);
   // An entry on a sub-path (`/demos/bad/`) asks about that section, so its pages fill
@@ -143,7 +149,9 @@ export async function crawl(entryUrl: string, options: CrawlOptions = {}): Promi
       seen.add(normalise(page.url()));
       onPage?.(page.url(), visited.length);
       visited.push(page.url());
-      findings.push(...(await runAxeScan(page)));
+      const scan = await runAxeScanDetailed(page);
+      findings.push(...scan.findings);
+      needsReview.push(...scan.needsReview);
 
       const hrefs: string[] = await page.evaluate(() =>
         Array.from(document.querySelectorAll("a[href]")).map((a) => (a as HTMLAnchorElement).href),
@@ -173,6 +181,7 @@ export async function crawl(entryUrl: string, options: CrawlOptions = {}): Promi
       pagesVisited: visited,
       skipped: [...inScopeQueue, ...outOfScopeQueue],
       brokenLinks,
+      needsReview: mergeAxeFindings(needsReview),
     };
   } finally {
     await browser.close();
