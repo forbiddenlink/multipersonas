@@ -9,7 +9,7 @@ import { evaluateGate, baselineFromFindings, type Baseline } from "./crawler/gat
 import { loadSuppressions } from "./crawler/suppressions.js";
 import { buildScanJson, type ScanJson } from "./report/json.js";
 import { resolveSessionFile } from "./auth/session.js";
-import { SEVERITIES, type Severity } from "./domain/vocab.js";
+import { SEVERITIES, severityRank, type Severity } from "./domain/vocab.js";
 import { loadExtAppsRuntime } from "./mcp-app/bundle.js";
 import { SCAN_VIEW_URI, scanResultsHtml } from "./mcp-app/scan-view.js";
 
@@ -47,11 +47,9 @@ export interface McpScanResult {
   note: string;
 }
 
-const RANK: Record<Severity, number> = { critical: 0, serious: 1, moderate: 2, minor: 3 };
-
 export function toMcpResult(scan: ScanJson, gate: { failOn: Severity; passed: boolean; failing: number } | null): McpScanResult {
   const ordered = [...scan.defects].sort(
-    (a, b) => Number(b.isNew) - Number(a.isNew) || RANK[a.impact] - RANK[b.impact],
+    (a, b) => Number(b.isNew) - Number(a.isNew) || severityRank(a.impact) - severityRank(b.impact),
   );
   return {
     target: scan.target,
