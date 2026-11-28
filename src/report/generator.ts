@@ -83,7 +83,8 @@ function shortPath(url: string): string {
 // Table cell values (selectors, URLs) come from the scanned site, so a hostile page
 // could break out of a markdown table or inject markdown. Flatten each cell.
 function cell(s: string, max = 200): string {
-  return s.replace(/[\r\n]+/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|").slice(0, max);
+  // Escape backslashes first, so a value ending in `\` cannot cancel the `\|` that follows.
+  return s.replace(/\\/g, "\\\\").replace(/[\r\n]+/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|").slice(0, max);
 }
 
 /**
