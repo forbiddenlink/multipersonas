@@ -201,7 +201,7 @@ program
 
     fs.mkdirSync(options.output, { recursive: true });
     const reportPath = path.join(options.output, "scan.md");
-    fs.writeFileSync(reportPath, generateScanReport(url, result.findings, result.pagesVisited, result.skipped, options.suppressions ? gate.suppressions : undefined, result.brokenLinks));
+    fs.writeFileSync(reportPath, generateScanReport(url, result.findings, result.pagesVisited, result.skipped, options.suppressions ? gate.suppressions : undefined, result.brokenLinks, result.needsReview));
     const jsonPath = path.join(options.output, "scan.json");
     fs.writeFileSync(
       jsonPath,
@@ -213,6 +213,7 @@ program
           pagesVisited: result.pagesVisited,
           skipped: result.skipped,
           brokenLinks: result.brokenLinks,
+          needsReview: result.needsReview,
           baselineKeys: baseline ? new Set(baseline.keys) : null,
           baselinePath: options.baseline,
           fixed: gate.fixed,
@@ -230,6 +231,9 @@ program
       chalk.dim(` (${groupSev("critical")} critical, ${groupSev("serious")} serious) across ${result.findings.length} elements`));
     if (result.brokenLinks.length > 0) {
       console.log(chalk.yellow(`  Broken links: ${result.brokenLinks.length} same-site link(s) returned an error (listed in the report)`));
+    }
+    if (result.needsReview.length > 0) {
+      console.log(chalk.dim(`  Needs review: ${result.needsReview.length} item(s) axe could not decide (listed in the report, not counted)`));
     }
     if (result.skipped.length > 0) {
       console.log(chalk.yellow(`  Budget reached: ${result.skipped.length} more states not scanned (raise --max-pages)`));

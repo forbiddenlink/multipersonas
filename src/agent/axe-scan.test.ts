@@ -1,15 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
 
-const { analyze, withTags } = vi.hoisted(() => ({ analyze: vi.fn(), withTags: vi.fn() }));
+const { analyze, withTags, options } = vi.hoisted(() => ({ analyze: vi.fn(), withTags: vi.fn(), options: vi.fn() }));
 
 vi.mock("@axe-core/playwright", () => ({
   AxeBuilder: class {
+    options(o: unknown): this { options(o); return this; }
     withTags(tags: string[]): this { withTags(tags); return this; }
     analyze = analyze;
   },
 }));
 
-import { mergeAxeFindings, runAxeScan } from "./axe-scan.js";
+import { CLICKABLE_NOT_FOCUSABLE, mergeAxeFindings, runAxeScan, runAxeScanDetailed } from "./axe-scan.js";
 import type { Finding } from "./engine.js";
 import { baselineFromFindings, evaluateGate } from "../crawler/gate.js";
 
@@ -85,15 +86,18 @@ describe("mergeAxeFindings", () => {
   });
 });
 
+const page = (nodes: { html: string; target: string[] }[] = []) =>
+  ({ url: () => "https://example.test", evaluate: vi.fn().mockResolvedValue(nodes) }) as never;
+
 describe("runAxeScan", () => {
   it("requests WCAG 2.2 checks as well as earlier criteria", async () => {
     analyze.mockResolvedValueOnce({ violations: [] });
-    await runAxeScan({ url: () => "https://example.test" } as never);
+    await runAxeScan(page());
     expect(withTags).toHaveBeenLastCalledWith(expect.arrayContaining(["wcag22a", "wcag22aa"]));
   });
 
   it("lets the CI gate detect a sixth affected element beyond five baseline defects", async () => {
-    const page = { url: () => "https://example.test" } as never;
+    const p = page();
     const nodes = Array.from({ length: 6 }, (_, i) => ({
       html: `<a class="link-${i}"></a>`,
       target: [`.link-${i}`],
@@ -104,22 +108,55 @@ describe("runAxeScan", () => {
       tags: ["wcag2a"], nodes,
     };
     analyze.mockResolvedValueOnce({ violations: [{ ...violation, nodes: nodes.slice(0, 5) }] });
-    const baseline = baselineFromFindings(await runAxeScan(page));
+    const baseline = baselineFromFindings(await runAxeScan(p));
     analyze.mockResolvedValueOnce({ violations: [violation] });
 
-    const gate = evaluateGate(await runAxeScan(page), { failOn: "serious", baseline });
+    const gate = evaluateGate(await runAxeScan(p), { failOn: "serious", baseline });
     expect(gate.passed).toBe(false);
     expect(gate.failing.map((finding) => finding.target)).toEqual([".link-5"]);
   });
 
   it("returns an empty list for a completed scan with no violations", async () => {
     analyze.mockResolvedValueOnce({ violations: [] });
-    await expect(runAxeScan({ url: () => "https://example.test" } as never)).resolves.toEqual([]);
+    await expect(runAxeScan(page())).resolves.toEqual([]);
   });
 
   it("fails the run when axe cannot produce evidence", async () => {
     analyze.mockRejectedValueOnce(new Error("analysis unavailable"));
-    await expect(runAxeScan({ url: () => "https://example.test" } as never))
+    await expect(runAxeScan(page()))
       .rejects.toThrow("Accessibility scan failed for https://example.test: analysis unavailable");
+  });
+});
+
+describe("runAxeScanDetailed needs-review", () => {
+  const incomplete = {
+    id: "video-caption", impact: "critical", help: "Videos must have captions",
+    description: "d", helpUrl: "https://example.test/rules/video-caption", tags: ["wcag2a"],
+    nodes: [{ html: "<video>", target: ["video"] }],
+  };
+
+  it("enables identical-links-same-purpose, which the tag filter alone drops", async () => {
+    analyze.mockResolvedValueOnce({ violations: [] });
+    await runAxeScanDetailed(page());
+    expect(options).toHaveBeenLastCalledWith({ rules: { "identical-links-same-purpose": { enabled: true } } });
+  });
+
+  it("keeps axe incomplete results out of findings and in needsReview", async () => {
+    analyze.mockResolvedValueOnce({ violations: [], incomplete: [incomplete] });
+    const r = await runAxeScanDetailed(page());
+    expect(r.findings).toEqual([]);
+    expect(r.needsReview.map((x) => x.ruleId)).toEqual(["video-caption"]);
+  });
+
+  it("reports an inline click handler with no keyboard path as needs-review only", async () => {
+    analyze.mockResolvedValueOnce({ violations: [] });
+    const r = await runAxeScanDetailed(page([{ html: '<div onclick="go()">Go</div>', target: ["#go"] }]));
+    expect(r.findings).toEqual([]);
+    expect(r.needsReview).toMatchObject([{ ruleId: CLICKABLE_NOT_FOCUSABLE, target: "#go", severity: "serious" }]);
+  });
+
+  it("adds no clickable item when no element matches", async () => {
+    analyze.mockResolvedValueOnce({ violations: [] });
+    expect((await runAxeScanDetailed(page())).needsReview).toEqual([]);
   });
 });

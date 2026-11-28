@@ -9,6 +9,7 @@ vi.mock("../security/browser.js", () => ({ launchAuditBrowser }));
 vi.mock("../agent/axe-scan.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../agent/axe-scan.js")>(),
   runAxeScan,
+  runAxeScanDetailed: async (page: unknown) => ({ findings: await runAxeScan(page), needsReview: [] }),
 }));
 
 import { crawl } from "./crawl.js";
@@ -90,6 +91,7 @@ describe("crawl — evidence honesty", () => {
         pagesVisited: ["http://localhost:3010/"],
         skipped: ["http://localhost:3010/next"],
         brokenLinks: [],
+        needsReview: [],
       });
   });
 
