@@ -129,6 +129,8 @@ export function groupAxeByRule(findings: Finding[]): AxeRuleGroup[] {
 }
 
 const MAX_ELEMENTS_SHOWN = 5;
+/** axe-scan stores only "See <url> for remediation guidance."; that is a link, not a fix. */
+const AXE_URL_SENTENCE = /^See (\S+) for remediation guidance\.?$/;
 
 function renderAxeSection(axeFindings: Finding[], coverage?: ScanCoverage, personaReport = false): string {
   const lines: string[] = [];
@@ -164,7 +166,8 @@ function renderAxeSection(axeFindings: Finding[], coverage?: ScanCoverage, perso
     lines.push(`${severityEmoji(g.severity)} **[${String(g.severity).toUpperCase()}]** ${g.title}`);
     lines.push(`> Rule: \`${g.ruleId}\` · ${g.elements.length} element${g.elements.length === 1 ? "" : "s"}`);
     lines.push(`> ${g.description}`);
-    lines.push(`> **Fix:** ${g.recommendation}`);
+    const urlOnly = AXE_URL_SENTENCE.exec(g.recommendation);
+    lines.push(urlOnly ? `> **Learn more:** ${urlOnly[1]}` : `> **Fix:** ${g.recommendation}`);
 
     for (const el of g.elements.slice(0, MAX_ELEMENTS_SHOWN)) {
       lines.push(`> - \`${el.target ?? "?"}\``);

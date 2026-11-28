@@ -32,3 +32,27 @@ describe("generateScanReport broken links", () => {
     expect(generateScanReport("https://x/", [], ["https://x/"])).not.toMatch(/Broken links/);
   });
 });
+
+describe("generateScanReport axe fix line", () => {
+  const axe = (recommendation: string) => ({
+    severity: "serious" as const,
+    category: "accessibility" as const,
+    title: "Images must have alternate text",
+    description: "Ensures img elements have alternate text",
+    recommendation,
+    pageUrl: "https://x/",
+    ruleId: "image-alt",
+    target: "img",
+  });
+
+  it("labels a stored url sentence as a link, not as a fix", () => {
+    const md = generateScanReport("https://x/", [axe("See https://dequeuniversity.com/rules/axe/4.13/image-alt for remediation guidance.")], ["https://x/"]);
+    expect(md).toContain("> **Learn more:** https://dequeuniversity.com/rules/axe/4.13/image-alt");
+    expect(md).not.toContain("**Fix:**");
+  });
+
+  it("keeps a concrete recommendation under Fix", () => {
+    const md = generateScanReport("https://x/", [axe("Add an alt attribute.")], ["https://x/"]);
+    expect(md).toContain("> **Fix:** Add an alt attribute.");
+  });
+});

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GradeForm } from "@/components/grade-form";
 import { GradePoll } from "@/components/grade-poll";
 import { trackProductEvent } from "@/lib/analytics";
+import { resetGradeEmailEnabledCache, useGradeEmailEnabled } from "@/lib/use-grade-email-enabled";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
@@ -36,7 +37,10 @@ const bodiesTo = (fetchMock: ReturnType<typeof stubFetch>, url: string) =>
     .filter(([u, init]) => u === url && (init as RequestInit | undefined)?.method === "POST")
     .map(([, init]) => JSON.parse((init as RequestInit).body as string) as Record<string, unknown>);
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetGradeEmailEnabledCache();
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -162,5 +166,29 @@ describe("GradePoll email capture", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent(/valid email/i);
     expect(bodiesTo(fetchMock, "/api/grade/email")).toHaveLength(0);
+  });
+});
+
+describe("useGradeEmailEnabled", () => {
+  function Probe() {
+    return <span>{useGradeEmailEnabled() ? "on" : "off"}</span>;
+  }
+  const probes = (fetchMock: ReturnType<typeof stubFetch>) =>
+    fetchMock.mock.calls.filter(([u, init]) => u === "/api/grade/email" && !(init as RequestInit | undefined)?.method).length;
+
+  it("shares one capability request across every mounted field", async () => {
+    const fetchMock = stubFetch(true);
+    render(<><Probe /><Probe /></>);
+    await waitFor(() => expect(screen.getAllByText("on")).toHaveLength(2));
+    expect(probes(fetchMock)).toBe(1);
+  });
+
+  it("retries on a later mount after a failed probe", async () => {
+    const fetchMock = stubFetch("error");
+    const first = render(<Probe />);
+    await waitFor(() => expect(probes(fetchMock)).toBe(1));
+    first.unmount();
+    render(<Probe />);
+    await waitFor(() => expect(probes(fetchMock)).toBe(2));
   });
 });
