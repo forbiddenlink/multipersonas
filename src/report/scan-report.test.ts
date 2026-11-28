@@ -28,6 +28,25 @@ describe("generateScanReport broken links", () => {
     expect(md).toContain("| 1 | **0** | 0 |");
   });
 
+  it("flattens hostile URLs so they cannot break the table", () => {
+    // Unparseable, so shortPath returns it raw; a parseable URL can still carry a bare `|`.
+    const md = generateScanReport("https://x/", [], ["https://x/"], [], undefined, [
+      { url: "a`|b\nc", status: 404, foundOn: "https://x/p|q" },
+    ]);
+    const row = md.split("\n").find((l) => l.includes("| 404 |"))!;
+    expect(row).toContain("a'\\|b c");
+    expect(row).toContain("/p\\|q");
+    expect(row).not.toContain("a`");
+  });
+
+  it("escapes a backslash so it cannot cancel the pipe escape", () => {
+    const md = generateScanReport("https://x/", [], ["https://x/"], [], undefined, [
+      { url: "a\\|b", status: 404, foundOn: "https://x/" },
+    ]);
+    const row = md.split("\n").find((l) => l.includes("| 404 |"))!;
+    expect(row).toContain("a\\\\\\|b");
+  });
+
   it("adds no broken-link section when every link loaded", () => {
     expect(generateScanReport("https://x/", [], ["https://x/"])).not.toMatch(/Broken links/);
   });
