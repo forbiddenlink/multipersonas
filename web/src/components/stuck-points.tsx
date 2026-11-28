@@ -5,6 +5,9 @@ import type { StuckPoint } from "@/lib/persona-outcomes";
  * Ranked stuck points as plain text rows with a glyph. Derived by rankStuckPoints from the
  * recorded journeys: usability opinion from AI personas, never an accessibility verdict.
  */
+const EFFORT_EXPLAINED =
+  "How hard the walk looked at its worst step, 0 to 100, from observable behavior only: revisited pages, repeated actions, and how long the goal took. Not a model judgement.";
+
 export function StuckPoints({
   points,
   nameOf,
@@ -42,7 +45,12 @@ export function StuckPoints({
               <span className="col-start-2 text-sm sm:col-start-3 sm:text-right">
                 {p.personaIds.length} {p.personaIds.length === 1 ? "persona" : "personas"}
                 {blocked > 0 ? `, ${blocked} blocked` : ""}
-                <span className="text-muted-foreground"> · effort {p.peakFrustration}</span>
+                <span className="text-muted-foreground">
+                  {" · "}
+                  <abbr title={EFFORT_EXPLAINED} className="cursor-help no-underline">
+                    peak effort {p.peakFrustration}/100
+                  </abbr>
+                </span>
               </span>
               <span className="col-start-2 text-[13px] text-muted-foreground sm:col-span-2">
                 {p.personaIds.map(nameOf).join(", ")}
