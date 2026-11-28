@@ -402,8 +402,12 @@ export function generateScanReport(
     lines.push("");
     lines.push("| Rule | Element | Seen on |");
     lines.push("|---|---|---|");
+    // Selectors come from the scanned site's DOM (element ids), so a hostile page
+    // could break out of the table or inject markdown. Flatten each cell.
+    const cell = (s: string, max = 200): string =>
+      s.replace(/[\r\n]+/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|").slice(0, max);
     for (const f of needsReview) {
-      lines.push(`| \`${f.ruleId ?? f.title}\`: ${f.title} | \`${f.target ?? ""}\` | ${(f.seenOn ?? [f.pageUrl]).map((u) => `\`${shortPath(u)}\``).join(", ")} |`);
+      lines.push(`| \`${cell(f.ruleId ?? f.title)}\`: ${cell(f.title)} | \`${cell(f.target ?? "")}\` | ${(f.seenOn ?? [f.pageUrl]).map((u) => `\`${cell(shortPath(u))}\``).join(", ")} |`);
     }
     lines.push("");
   }

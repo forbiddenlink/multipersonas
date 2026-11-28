@@ -56,3 +56,16 @@ describe("generateScanReport axe fix line", () => {
     expect(md).toContain("> **Fix:** Add an alt attribute.");
   });
 });
+
+describe("generateScanReport needs review", () => {
+  it("flattens hostile selectors so they cannot break the table", () => {
+    const md = generateScanReport("https://x/", [], ["https://x/"], [], undefined, [], [{
+      severity: "serious", category: "accessibility", title: "Links with the same name",
+      description: "d", recommendation: "r", pageUrl: "https://x/", ruleId: "identical-links-same-purpose",
+      target: "a`|b\nc",
+    }]);
+    const row = md.split("\n").find((l) => l.includes("identical-links-same-purpose"))!;
+    expect(row).toContain("a'\\|b c");
+    expect(row).not.toContain("a`");
+  });
+});
