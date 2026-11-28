@@ -18,7 +18,7 @@ import { evaluateTaskGate, taskBaselineFromResults, taskBaselineSchema, taskStat
 import { groupAxeByRule, generateScanReport } from "./report/generator.js";
 import { loadSuppressions, SuppressionsError, type Suppression } from "./crawler/suppressions.js";
 import { buildScanJson } from "./report/json.js";
-import { SEVERITIES } from "./domain/vocab.js";
+import { SEVERITIES, severityRank } from "./domain/vocab.js";
 import type { Persona } from "./personas/types.js";
 import { getAllPersonas, saveCustomPersona, deleteCustomPersona, isCustomPersona, personaSource, hasProjectPersonas, PROJECT_DIR } from "./personas/custom.js";
 import { generateSystemPrompt, PERSONA_ID_PATTERN } from "./personas/types.js";
@@ -104,7 +104,7 @@ Docs: https://personaudit.com`,
 
 program
   .command("scan")
-  .description("Crawl a site and check every page for accessibility defects (no AI personas — deterministic and free)")
+  .description("Crawl a site and check every page for accessibility defects (no AI personas; deterministic and free)")
   .argument("<url>", "URL to scan")
   .option("-o, --output <path>", "Output directory", "./personaudit-report")
   .option("--session <file>", "Saved session from `personaudit auth`, to scan behind a login")
@@ -254,7 +254,7 @@ program
     // --fail-on: the CI gate. Fail only on NEW defects at/above the threshold.
     if (options.failOn) {
       if (options.baseline && !baseline) {
-        console.log(chalk.yellow(`  No baseline at ${options.baseline} yet — every current defect counts as new. Create one with --update-baseline.`));
+        console.log(chalk.yellow(`  No baseline at ${options.baseline} yet, so every current defect counts as new. Create one with --update-baseline.`));
       }
 
       console.log("");
@@ -267,7 +267,7 @@ program
       // The new-defect count stays on its own "Gate FAILED: N new defect" line: the GitHub Action parses it.
       if (gate.failing.length > 0) {
         console.log(chalk.red(`  Gate FAILED: ${gate.failing.length} new defect(s) at/above ${options.failOn}`));
-        for (const d of gate.failing.slice(0, 10)) {
+        for (const d of [...gate.failing].sort((a, b) => severityRank(a.severity) - severityRank(b.severity)).slice(0, 10)) {
           console.log(chalk.dim(`    [${d.severity}] ${d.title}  ${d.target ?? ""}`));
         }
         if (gate.failing.length > 10) console.log(chalk.dim(`    …and ${gate.failing.length - 10} more`));
@@ -363,7 +363,7 @@ program
       console.log(chalk.bold("  Top Rules Found:"));
       for (const r of rules.slice(0, 6)) {
         const flag = r.wcagAA ? "" : chalk.dim(" (best-practice)");
-        console.log(`    [${r.impact}] ${chalk.cyan(r.id)}${flag} — ${r.help} (${r.nodes} node${r.nodes === 1 ? "" : "s"})`);
+        console.log(`    [${r.impact}] ${chalk.cyan(r.id)}${flag}: ${r.help} (${r.nodes} node${r.nodes === 1 ? "" : "s"})`);
       }
     }
 
@@ -386,7 +386,7 @@ program
     console.log(chalk.bold(`  Personaudit v${pkg.version}`));
     console.log(chalk.dim(`  Opening ${url} in a browser.`));
     console.log("");
-    console.log("  Sign in yourself, however you normally do — password, SSO, 2FA, a magic link.");
+    console.log("  Sign in yourself, however you normally do: password, SSO, 2FA, a magic link.");
     console.log(chalk.dim("  Your password is never sent to the AI. Only the resulting session is saved."));
 
     try {
@@ -406,7 +406,7 @@ program
 
     console.log("");
     console.log(chalk.green(`  Session saved to ${options.save}`));
-    console.log(chalk.yellow("  Treat that file like a password — anyone who has it is signed in as you."));
+    console.log(chalk.yellow("  Treat that file like a password. Anyone who has it is signed in as you."));
     console.log(chalk.dim(`  Use it:  personaudit run ${url} --session ${options.save}`));
     console.log("");
   });
@@ -430,7 +430,7 @@ program
   .option("--describe <text>", "Generate personas from a text description")
   .option(
     "--allow-private",
-    "Allow localhost / private-network targets. For scanning your own app or staging box — only pass this for a site you own."
+    "Allow localhost / private-network targets. For scanning your own app or staging box. Only pass this for a site you own."
   )
   .option(
     "--session <file>",
@@ -516,7 +516,7 @@ program
       const live = await sessionIsLive(url, options.session, { allowPrivate: options.allowPrivate });
       if (!live) {
         console.error("");
-        console.error(chalk.red("  That session no longer signs you in — it has probably expired."));
+        console.error(chalk.red("  That session no longer signs you in. It has probably expired."));
         console.error(chalk.dim(`  Refresh it with:  personaudit auth ${url} --save ${options.session}`));
         console.error(chalk.dim("  Continuing would audit the login page and report its issues as your app's."));
         console.error("");
@@ -583,8 +583,8 @@ program
             console.error(
               chalk.dim(
                 replacement
-                  ? `  Use "${replacement}" instead. We no longer simulate disabled users —
-  accessibility is measured by axe-core at every state reached.
+                  ? `  Use "${replacement}" instead. We no longer simulate disabled users.
+  Accessibility is measured by axe-core at every state reached.
   See docs/PLAN-2026-07-15-repositioning.md`
                   : `  It was removed: colour contrast is checked deterministically by axe-core,
   which is more reliable than a model roleplaying a disability.
@@ -701,11 +701,11 @@ program
     const groupSev = (s: string) => axeGroups.filter((g) => g.severity === s).length;
     console.log(
       `  Accessibility: ${axeGroups.length} failing rule${axeGroups.length === 1 ? "" : "s"}` +
-        chalk.dim(` (${groupSev("critical")} critical, ${groupSev("serious")} serious) across ${result.axeFindings.length} elements — axe-core`),
+        chalk.dim(` (${groupSev("critical")} critical, ${groupSev("serious")} serious) across ${result.axeFindings.length} elements · axe-core`),
     );
     console.log(
       `  UX observations: ${uxFindings.length}` +
-        chalk.dim(` (${sev(uxFindings, "critical")} critical, ${sev(uxFindings, "serious")} serious) — AI judgement`),
+        chalk.dim(` (${sev(uxFindings, "critical")} critical, ${sev(uxFindings, "serious")} serious) · AI judgement`),
     );
     console.log(chalk.dim(`  Report: ${result.reportPath}`));
     console.log("");
@@ -783,7 +783,7 @@ program
       for (const persona of personas) {
         if (options.save) saved.push(saveCustomPersona(persona));
         console.log(`  ${chalk.cyan(persona.id)}`);
-        console.log(`    ${persona.name} — ${persona.description}`);
+        console.log(`    ${persona.name}: ${persona.description}`);
         console.log(
           chalk.dim(
             `    Tech: ${persona.techProficiency}/5 | Steps: ${persona.maxSteps} | ${persona.isMobile ? "Mobile" : "Desktop"} | ${persona.connectionSpeed}`
@@ -848,7 +848,7 @@ program
       if (!persona) continue;
       const customTag = isCustomPersona(id) ? chalk.yellow(" [custom]") : "";
       console.log(`  ${chalk.cyan(id)}${customTag}`);
-      console.log(`    ${persona.name} — ${persona.description}`);
+      console.log(`    ${persona.name}: ${persona.description}`);
       console.log(
         chalk.dim(
           `    Tech: ${persona.techProficiency}/5 | Steps: ${persona.maxSteps} | ${persona.isMobile ? "Mobile" : "Desktop"} | ${persona.connectionSpeed}`
@@ -1001,7 +1001,7 @@ program
       console.log("");
       console.log(chalk.green(`Saved persona: ${id} (${name})`));
       console.log(chalk.dim(`  File: ${savedTo}`));
-      console.log(chalk.dim("  Commit it — personas belong with the code they describe."));
+      console.log(chalk.dim("  Commit it: personas belong with the code they describe."));
     } finally {
       rl.close();
     }
