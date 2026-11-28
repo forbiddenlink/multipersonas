@@ -1,0 +1,276 @@
+{
+  "note": "Planted defects in fixtures/. kind: auto = a rule engine should catch it; manual = needs human judgment; contested = tools disagree on whether it fails; obsolete = WCAG 2.2 removed the criterion. sel matches an issue's selector or context; rules match an issue's rule code, for page-level defects.",
+  "defects": [
+    {
+      "id": "d-lang",
+      "page": "index",
+      "wcag": "3.1.1",
+      "kind": "auto",
+      "sel": "#d-lang\\b",
+      "rules": [
+        "html-has-lang",
+        "H57"
+      ]
+    },
+    {
+      "id": "d-img1",
+      "page": "index",
+      "wcag": "1.1.1",
+      "kind": "auto",
+      "sel": "#d-img1\\b"
+    },
+    {
+      "id": "d-img2",
+      "page": "index",
+      "wcag": "1.1.1",
+      "kind": "manual",
+      "sel": "#d-img2\\b",
+      "why": "alt text present but meaningless"
+    },
+    {
+      "id": "d-link1",
+      "page": "index",
+      "wcag": "2.4.4",
+      "kind": "auto",
+      "sel": "#d-link1\\b"
+    },
+    {
+      "id": "d-link2",
+      "page": "index",
+      "wcag": "2.4.4",
+      "kind": "manual",
+      "sel": "#d-link2\\b",
+      "why": "click here"
+    },
+    {
+      "id": "d-contrast1",
+      "page": "index",
+      "wcag": "1.4.3",
+      "kind": "auto",
+      "sel": "#d-contrast1\\b"
+    },
+    {
+      "id": "d-input1",
+      "page": "form",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "#d-input1\\b"
+    },
+    {
+      "id": "d-input2",
+      "page": "form",
+      "wcag": "3.3.2",
+      "kind": "contested",
+      "sel": "#d-input2\\b",
+      "why": "placeholder-only label; axe accepts placeholder as a name"
+    },
+    {
+      "id": "d-select1",
+      "page": "form",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "#d-select1\\b"
+    },
+    {
+      "id": "d-colorreq",
+      "page": "form",
+      "wcag": "1.4.1",
+      "kind": "manual",
+      "sel": "#d-colorreq\\b",
+      "why": "required shown by color only"
+    },
+    {
+      "id": "d-radio1",
+      "page": "form",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "#d-radio1\\b"
+    },
+    {
+      "id": "d-inputimg",
+      "page": "form",
+      "wcag": "1.1.1",
+      "kind": "auto",
+      "sel": "#d-inputimg\\b"
+    },
+    {
+      "id": "d-btn1",
+      "page": "form",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "#d-btn1\\b"
+    },
+    {
+      "id": "d-landmark",
+      "page": "structure",
+      "wcag": "best-practice",
+      "kind": "auto",
+      "sel": "#d-landmark\\b",
+      "rules": [
+        "landmark-one-main",
+        "region"
+      ]
+    },
+    {
+      "id": "d-heading",
+      "page": "structure",
+      "wcag": "best-practice",
+      "kind": "auto",
+      "sel": "#d-heading\\b"
+    },
+    {
+      "id": "d-emptyh",
+      "page": "structure",
+      "wcag": "1.3.1",
+      "kind": "auto",
+      "sel": "#d-emptyh\\b"
+    },
+    {
+      "id": "dup",
+      "page": "structure",
+      "wcag": "4.1.1",
+      "kind": "obsolete",
+      "sel": "#dup\\b",
+      "why": "4.1.1 Parsing removed in WCAG 2.2"
+    },
+    {
+      "id": "d-table",
+      "page": "structure",
+      "wcag": "1.3.1",
+      "kind": "manual",
+      "sel": "#d-table\\b",
+      "why": "data table without th"
+    },
+    {
+      "id": "d-iframe",
+      "page": "structure",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "#d-iframe\\b(?! >)"
+    },
+    {
+      "id": "d-ariahidden",
+      "page": "structure",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "d-ariahidden|aria-hidden=\"true\"|#d-landmark > div:nth-child\\(8\\)"
+    },
+    {
+      "id": "d-role",
+      "page": "structure",
+      "wcag": "4.1.2",
+      "kind": "auto",
+      "sel": "#d-role\\b"
+    },
+    {
+      "id": "d-list",
+      "page": "structure",
+      "wcag": "1.3.1",
+      "kind": "auto",
+      "sel": "#d-list\\b"
+    },
+    {
+      "id": "d-viewport",
+      "page": "interactive",
+      "wcag": "1.4.4",
+      "kind": "auto",
+      "sel": "#d-viewport\\b",
+      "rules": [
+        "meta-viewport"
+      ]
+    },
+    {
+      "id": "d-divbtn",
+      "page": "interactive",
+      "wcag": "2.1.1",
+      "kind": "manual",
+      "sel": "#d-divbtn\\b",
+      "why": "div with onclick, no role or key handler"
+    },
+    {
+      "id": "d-focus",
+      "page": "interactive",
+      "wcag": "2.4.7",
+      "kind": "manual",
+      "sel": "#d-focus\\b",
+      "why": "outline removed on focus"
+    },
+    {
+      "id": "d-tabindex",
+      "page": "interactive",
+      "wcag": "2.4.3",
+      "kind": "auto",
+      "sel": "#d-tabindex\\b"
+    },
+    {
+      "id": "d-samename",
+      "page": "interactive",
+      "wcag": "2.4.4",
+      "kind": "manual",
+      "sel": "#d-samename[12]\\b",
+      "why": "two links, same text, different targets"
+    },
+    {
+      "id": "d-title",
+      "page": "media",
+      "wcag": "2.4.2",
+      "kind": "auto",
+      "sel": "^$",
+      "rules": [
+        "document-title",
+        "H25"
+      ]
+    },
+    {
+      "id": "d-video",
+      "page": "media",
+      "wcag": "1.2.2",
+      "kind": "manual",
+      "sel": "#d-video\\b",
+      "why": "no captions track; axe can only flag a missing track, not caption quality"
+    },
+    {
+      "id": "d-object",
+      "page": "media",
+      "wcag": "1.1.1",
+      "kind": "auto",
+      "sel": "#d-object\\b"
+    },
+    {
+      "id": "d-svgimg",
+      "page": "media",
+      "wcag": "1.1.1",
+      "kind": "auto",
+      "sel": "#d-svgimg\\b"
+    },
+    {
+      "id": "d-marquee",
+      "page": "media",
+      "wcag": "2.2.2",
+      "kind": "auto",
+      "sel": "#d-marquee\\b"
+    },
+    {
+      "id": "g-form-home-target",
+      "page": "form",
+      "wcag": "2.5.8",
+      "kind": "auto",
+      "planted": false,
+      "rules": [
+        "target-size"
+      ],
+      "sel": "^a\\b",
+      "why": "not planted; the nav Home link is under 24x24 CSS px, a real 2.5.8 failure found by personaudit"
+    }
+  ],
+  "controls": [
+    "c-img3",
+    "c-img4",
+    "c-contrast2",
+    "c-input3",
+    "c-radio2",
+    "c-btn2",
+    "c-btn3",
+    "c-btn4"
+  ]
+}
