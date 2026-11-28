@@ -42,6 +42,20 @@ export interface ScanJson {
   fixed: string[];
   /** Suppressions by outcome. `expired` ones fail the gate; `unmatched` ones are warnings. */
   suppressions: { active: Suppression[]; expired: Suppression[]; unmatched: Suppression[] };
+  /**
+   * axe "incomplete" results: axe could not decide, so a person must check. Never counted in
+   * `summary` or gated. Added without a version bump; absent in older files.
+   */
+  needsReview?: ScanJsonReviewItem[];
+}
+
+export interface ScanJsonReviewItem {
+  key: string;
+  ruleId: string;
+  impact: string;
+  help: string;
+  selector: string;
+  states: string[];
 }
 
 /** The axe-core that @axe-core/playwright injects, which may differ from the report's host. */
@@ -62,6 +76,7 @@ export interface BuildScanJsonInput {
   pagesVisited: string[];
   skipped: string[];
   brokenLinks?: BrokenLink[];
+  needsReview?: Finding[];
   /** Keys in the baseline, or null when no baseline was loaded. */
   baselineKeys: Set<string> | null;
   baselinePath?: string;
@@ -109,5 +124,13 @@ export function buildScanJson(i: BuildScanJsonInput): ScanJson {
     defects,
     fixed: i.fixed,
     suppressions: outcome,
+    needsReview: (i.needsReview ?? []).map((f) => ({
+      key: defectKey(f),
+      ruleId: f.ruleId ?? f.title,
+      impact: f.severity,
+      help: f.title,
+      selector: f.target ?? "",
+      states: f.seenOn ?? [f.pageUrl],
+    })),
   };
 }

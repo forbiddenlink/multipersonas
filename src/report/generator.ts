@@ -361,6 +361,7 @@ export function generateScanReport(
   skipped: string[] = [],
   suppressions?: SuppressionOutcome,
   brokenLinks: BrokenLink[] = [],
+  needsReview: Finding[] = [],
 ): string {
   const groups = groupAxeByRule(axeFindings);
   const lines: string[] = [];
@@ -392,6 +393,18 @@ export function generateScanReport(
     lines.push("| Link | Status | Linked from |");
     lines.push("|---|:---:|---|");
     for (const b of brokenLinks) lines.push(`| \`${shortPath(b.url)}\` | ${b.status} | \`${shortPath(b.foundOn)}\` |`);
+    lines.push("");
+  }
+  if (needsReview.length > 0) {
+    lines.push(`## Needs review (${needsReview.length})`);
+    lines.push("");
+    lines.push("axe could not decide these on its own, so a person has to check them. They are not counted as accessibility defects and do not affect the gate.");
+    lines.push("");
+    lines.push("| Rule | Element | Seen on |");
+    lines.push("|---|---|---|");
+    for (const f of needsReview) {
+      lines.push(`| \`${f.ruleId ?? f.title}\`: ${f.title} | \`${f.target ?? ""}\` | ${(f.seenOn ?? [f.pageUrl]).map((u) => `\`${shortPath(u)}\``).join(", ")} |`);
+    }
     lines.push("");
   }
   if (suppressions) lines.push(...renderSuppressions(suppressions));
