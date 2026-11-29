@@ -7,6 +7,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
+import { positiveIntOption, MAX_PAGES_LIMIT, MAX_PERSONA_COUNT } from "./cli-args.js";
 import { personasByCategory, isBuiltinPersonaId } from "./personas/library.js";
 import { RETIRED_PERSONA_IDS } from "./personas/prebuilt.js";
 import { generatePersonasFromUrl, generatePersonasFromDescription } from "./personas/generator.js";
@@ -108,13 +109,13 @@ program
   .argument("<url>", "URL to scan")
   .option("-o, --output <path>", "Output directory", "./personaudit-report")
   .option("--session <file>", "Saved session from `personaudit auth`, to scan behind a login")
-  .option("--max-pages <n>", "How many states to crawl", "40")
+  .option("--max-pages <n>", "How many states to crawl", positiveIntOption("--max-pages", MAX_PAGES_LIMIT), 40)
   .option("--allow-private", "Allow localhost / private-network targets. For your own app or staging box.")
   .option("--fail-on <severity>", "Exit non-zero if a NEW defect at/above this severity is found (critical|serious|moderate|minor). For CI.")
   .option("--baseline <file>", "Compare against this baseline; only defects not in it count as new")
   .option("--suppressions <file>", "JSON file of accepted defects, each with reason, owner and expiry (YYYY-MM-DD). An expired one fails the gate while its defect remains")
   .option("--update-baseline", "Write the current defects to --baseline (or ./personaudit-baseline.json) and exit 0")
-  .action(async (url: string, options: { output: string; session?: string; maxPages: string; allowPrivate?: boolean; failOn?: string; baseline?: string; suppressions?: string; updateBaseline?: boolean }) => {
+  .action(async (url: string, options: { output: string; session?: string; maxPages: number; allowPrivate?: boolean; failOn?: string; baseline?: string; suppressions?: string; updateBaseline?: boolean }) => {
     if (options.failOn && !SEVERITIES.includes(options.failOn as (typeof SEVERITIES)[number])) {
       console.error(chalk.red(`  --fail-on must be one of: ${SEVERITIES.join(", ")}`));
       process.exit(1);
@@ -175,7 +176,7 @@ program
     const spinner = ora("Crawling...").start();
     const result = await crawl(url, {
       sessionFile: options.session,
-      maxPages: parseInt(options.maxPages, 10),
+      maxPages: options.maxPages,
       allowPrivate: options.allowPrivate,
       onPage: (pageUrl, i) => {
         spinner.text = `Crawling... ${i + 1} states, at ${pageUrl}`;
@@ -308,9 +309,9 @@ program
   .command("grade")
   .description("Crawl and grade a public site on WCAG A/AA axe-core findings (fast, deterministic, keyless)")
   .argument("<url>", "Public URL to grade")
-  .option("--max-pages <n>", "How many pages to crawl and grade", "10")
+  .option("--max-pages <n>", "How many pages to crawl and grade", positiveIntOption("--max-pages", MAX_PAGES_LIMIT), 10)
   .option("--json", "Output raw JSON report")
-  .action(async (url: string, options: { maxPages: string; json?: boolean }) => {
+  .action(async (url: string, options: { maxPages: number; json?: boolean }) => {
     try {
       await assertUrlAllowed(url);
     } catch (error) {
@@ -330,7 +331,7 @@ program
 
     const spinner = ora("Grading...").start();
     const result = await gradeScan(url, {
-      maxPages: parseInt(options.maxPages, 10),
+      maxPages: options.maxPages,
       onPage: (pageUrl, i) => {
         spinner.text = `Grading... ${i + 1} states, at ${pageUrl}`;
       },
@@ -430,7 +431,7 @@ program
   .option("--no-axe", "Skip axe-core accessibility scan")
   .option("--parallel", "Run personas concurrently (default)", true)
   .option("--sequential", "Run personas one at a time")
-  .option("--count <n>", "Auto-generate N personas from the URL")
+  .option("--count <n>", "Auto-generate N personas from the URL", positiveIntOption("--count", MAX_PERSONA_COUNT))
   .option("--describe <text>", "Generate personas from a text description")
   .option(
     "--allow-private",
@@ -453,7 +454,7 @@ program
     axe: boolean;
     parallel: boolean;
     sequential: boolean;
-    count?: string;
+    count?: number;
     describe?: string;
     allowPrivate?: boolean;
     session?: string;
@@ -538,7 +539,7 @@ program
     let personas: Persona[];
 
     if (options.count) {
-      const count = parseInt(options.count, 10);
+      const count = options.count;
       const genSpinner = ora(`Generating ${count} personas from URL...`).start();
       try {
         personas = await generatePersonasFromUrl(url, count, {
@@ -762,14 +763,14 @@ program
   .command("generate")
   .description("Generate personas for a URL without running tests")
   .argument("<url>", "URL to generate personas for")
-  .option("--count <n>", "Number of personas to generate", "4")
+  .option("--count <n>", "Number of personas to generate", positiveIntOption("--count", MAX_PERSONA_COUNT), 4)
   .option("--describe <text>", "Generate personas from a text description instead of URL analysis")
   .option("--allow-private", "Allow localhost / private-network targets. For your own app or staging box.")
   .option("--session <file>", "Saved session from `personaudit auth`, so personas are derived from the signed-in app.")
   .option("--save", "Write the personas into ./mpersonas/ so you can edit and commit them")
-  .action(async (url: string, options: { count: string; describe?: string; allowPrivate?: boolean; session?: string; save?: boolean }) => {
+  .action(async (url: string, options: { count: number; describe?: string; allowPrivate?: boolean; session?: string; save?: boolean }) => {
     requireModelKey("generate");
-    const count = parseInt(options.count, 10);
+    const count = options.count;
     const spinner = ora(`Generating ${count} personas...`).start();
 
     try {
