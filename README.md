@@ -4,7 +4,28 @@
 [![CI](https://github.com/forbiddenlink/multipersonas/actions/workflows/ci.yml/badge.svg)](https://github.com/forbiddenlink/multipersonas/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Accessibility scanner that crawls every reachable state of your site and runs axe-core at each one. With the local CLI it can also sign in and scan behind a login; hosted scanning is public pages only.
+Personaudit sends a cast of different AI personas, such as Margaret, a 74-year-old retired librarian, through your site toward a goal, and reports which of them got there and where each one got stuck.
+
+```bash
+npx personaudit run https://your-site.com --personas elderly-user,non-native-english,impatient-executive
+```
+
+`run` calls Anthropic, so it needs `ANTHROPIC_API_KEY`. See [Run UX personas](#run-ux-personas-optional-needs-anthropic_api_key) for the full set of options.
+
+## How it works
+
+1. **Pick a cast.** The library has 17 built-in profiles (`src/personas/library.ts`), including Margaret, Yuki, Jamal and Priya. They differ in age, tech comfort, patience, device, goal and English comfort. You can also generate personas from your URL or write your own.
+2. **Paste a URL.** The CLI takes it on the command line, and the hosted app at [personaudit.com](https://personaudit.com) takes it in the browser.
+3. **Watch them try.** Each persona drives a real browser toward its goal, one step at a time, and finishes with an explicit `achieved` or `blocked`.
+4. **Read the report.** You get who reached the goal and, for each one that did not, the step where it got stuck and its own account of what confused it. That account is an AI's opinion, labeled as such.
+
+In a small July test (20 goals, each run once, on a self-hosted Metabase and the SauceDemo store), the persona verdicts matched the known outcome on 18 of 20 goals. Method and results are in `experiments/task-success-validity/`.
+
+Persona runs on the hosted app need a Solo or Team plan (`planAllowsPersonas` in `web/src/lib/entitlements.ts`). The CLI runs locally with your own API key. The free hosted grade can optionally include a single persona walk. It is off unless the worker sets `GRADE_PERSONA_ENABLED=1`, and it uses one fixed built-in persona with a 10-step budget (`worker/src/grade-persona.ts`).
+
+## Accessibility grade, as a supporting check
+
+Alongside the walkthrough, Personaudit crawls every reachable state of your site and runs axe-core at each one. With the local CLI it can also sign in and scan behind a login; hosted scanning is public pages only.
 
 ```bash
 npx personaudit scan https://your-site.com
@@ -142,7 +163,7 @@ Inputs, outputs (`new-defects`, `report-path`), and the behind-login setup are i
 
 Status: prototype. The web app uses a queue and persistent worker; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the public-launch checklist.
 
-## How it works
+## Architecture
 
 ```
 scan:  URL ──> url-guard ──> Chromium (+session) ──> BFS crawl same-origin
