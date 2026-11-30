@@ -62,7 +62,7 @@ describe("persona-first copy keeps the product's hard lines", () => {
 
   it("says persona runs are paid-plan only, matching entitlements", () => {
     const home = read("src/app/page.tsx");
-    expect(home).toMatch(/Persona walkthroughs are on Solo and up/);
+    expect(home).toMatch(/Full persona casts are on Solo and up/);
     expect(read("src/lib/entitlements.ts")).toMatch(/PERSONA_PLANS[^=]*= \["pro", "team"\]/);
   });
 });

@@ -12,10 +12,14 @@ import {
 } from "./grade-persona.js";
 
 describe("gradePersonaEnabled", () => {
-  it("is on only for the exact string 1", () => {
+  it("is on by default when the variable is unset or empty", () => {
+    expect(gradePersonaEnabled({})).toBe(true);
+    expect(gradePersonaEnabled({ GRADE_PERSONA_ENABLED: "" })).toBe(true);
+  });
+  it("stays on for 1", () => {
     expect(gradePersonaEnabled({ GRADE_PERSONA_ENABLED: "1" })).toBe(true);
   });
-  it.each([undefined, "", "0", "true", "yes", " 1", "1 ", "on"])("is off for %j", (v) => {
+  it.each(["0", "false", "off", "no", " 0", "0 ", "FALSE"])("is the opt-out for %j", (v) => {
     expect(gradePersonaEnabled({ GRADE_PERSONA_ENABLED: v })).toBe(false);
   });
 });
@@ -33,9 +37,9 @@ describe("gradePersonaDailyCap", () => {
 });
 
 describe("gradePersonaPlan", () => {
-  it("skips without touching the counter when the flag is off", async () => {
+  it("skips without touching the counter when the opt-out is set", async () => {
     let calls = 0;
-    const plan = await gradePersonaPlan({}, async () => { calls++; return true; });
+    const plan = await gradePersonaPlan({ GRADE_PERSONA_ENABLED: "0" }, async () => { calls++; return true; });
     expect(plan).toBe("off");
     expect(calls).toBe(0);
   });

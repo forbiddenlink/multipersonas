@@ -6,6 +6,8 @@
 
 Personaudit sends a cast of different AI personas, such as Margaret, a 74-year-old retired librarian, through your site toward a goal, and reports which of them got there and where each one got stuck.
 
+On [personaudit.com](https://personaudit.com) you can try one free walk with no sign-up: paste a URL on the homepage and one built-in persona walks the site, shown alongside a free axe-core grade. Casts of several personas need a paid plan or the CLI.
+
 ```bash
 npx personaudit run https://your-site.com --personas elderly-user,non-native-english,impatient-executive
 ```
@@ -21,7 +23,7 @@ npx personaudit run https://your-site.com --personas elderly-user,non-native-eng
 
 In a small July test (20 goals, each run once, on a self-hosted Metabase and the SauceDemo store), the persona verdicts matched the known outcome on 18 of 20 goals. Method and results are in `experiments/task-success-validity/`.
 
-Persona runs on the hosted app need a Solo or Team plan (`planAllowsPersonas` in `web/src/lib/entitlements.ts`). The CLI runs locally with your own API key. The free hosted grade can optionally include a single persona walk. It is off unless the worker sets `GRADE_PERSONA_ENABLED=1`, and it uses one fixed built-in persona with a 10-step budget (`worker/src/grade-persona.ts`).
+Persona runs on the hosted app need a Solo or Team plan (`planAllowsPersonas` in `web/src/lib/entitlements.ts`). The CLI runs locally with your own API key. Without signing up, anyone can paste a URL on the [homepage](https://personaudit.com) and get a free grade that also includes one persona walk: a single built-in persona (`impatient-executive`) with a 10-step budget (`worker/src/grade-persona.ts`). Free grades are limited per IP address (5 per 10 minutes, `RATE_LIMITS.grade` in `web/src/lib/limits.ts`), and the walks share a daily cap on the worker (50 by default, `GRADE_PERSONA_DAILY_CAP`). When the cap is reached the grade still runs without the walk. Set `GRADE_PERSONA_ENABLED=0` on the worker to turn the free walk off.
 
 ## Accessibility grade, as a supporting check
 
