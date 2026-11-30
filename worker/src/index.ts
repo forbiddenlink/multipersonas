@@ -497,7 +497,7 @@ async function claimAndRun(): Promise<ClaimOutcome> {
         new URL("./scan-process.ts", import.meta.url),
         { kind: claimed.kind, url: claimed.url, persona_ids: claimed.persona_ids }, JOB_TIMEOUT_MS, SCAN_ISOLATION,
       );
-      // Off by default (GRADE_PERSONA_ENABLED). When on, mark the walk as running in the same
+      // On by default; GRADE_PERSONA_ENABLED=0 opts out. When on, mark the walk as running in the same
       // write that completes the grade, so the page can show it as pending without a second state.
       const personaPlan = await gradePersonaPlan(process.env, consumeGradePersonaSlot);
       const stored = personaPlan === "run"

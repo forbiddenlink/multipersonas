@@ -137,7 +137,8 @@ export default function Home() {
               <div className="pa-hero-form">
                 <GradeForm />
                 <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-                  Persona walkthroughs are on Solo and up.{" "}
+                  Every free grade also sends one AI visitor through your site, no sign-up.
+                  Full persona casts are on Solo and up.{" "}
                   <Link href="/pricing" className="text-link">See plans</Link>.
                 </p>
               </div>
