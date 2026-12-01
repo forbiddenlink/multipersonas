@@ -6,8 +6,10 @@ const { createAdminClient, rpc, maybeSingle } = vi.hoisted(() => ({
   maybeSingle: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient }));
+const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException }));
 
-import { reserveSpend } from "@/lib/spend";
+import { reserveSpend, releaseSpend } from "@/lib/spend";
 import { CALLER_DAILY_CALL_CAP, DAILY_MODEL_CALL_CAP, TRIAL_CALLER_DAILY_CALL_CAP } from "@/lib/limits";
 
 const USER = "10000000-0000-4000-8000-000000000081";
@@ -76,7 +78,20 @@ describe("reserveSpend caller cap", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockResolvedValue({ data: null, error: { message: "down" } });
     expect(await reserveSpend(1, USER)).toBe(false);
+    expect(captureException).toHaveBeenCalledWith(expect.anything(), { tags: { route: "spend", stage: "reserve" } });
     rpc.mockResolvedValue({ data: false, error: null });
     expect(await reserveSpend(1, USER)).toBe(false);
+  });
+
+  it("reports release and trial-lookup failures to Sentry", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    await releaseSpend(1, USER);
+    await releaseSpend(1);
+    expect(captureException).toHaveBeenCalledWith(expect.anything(), { tags: { route: "spend", stage: "release-scoped" } });
+    expect(captureException).toHaveBeenCalledWith(expect.anything(), { tags: { route: "spend", stage: "release" } });
+    maybeSingle.mockResolvedValue({ data: null, error: { code: "57014", message: "timeout" } });
+    await reserveSpend(1, USER);
+    expect(captureException).toHaveBeenCalledWith(expect.anything(), { tags: { route: "spend", stage: "trial-lookup" } });
   });
 });

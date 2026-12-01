@@ -14,6 +14,7 @@ import {
   sendGradeEmail,
   supabaseGradeEmailDeps,
 } from "@/lib/grade-email-notify";
+import * as Sentry from "@sentry/nextjs";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +92,9 @@ export async function POST(request: Request) {
   // The grade may have finished between page render and this request. Try once now; if it is
   // still running this is a no-op and the worker (or the daily sweep) sends it later.
   if (status === "saved") {
-    await sendGradeEmail(supabaseGradeEmailDeps(db, siteOrigin(), sendEmail), body.token).catch(() => {});
+    await sendGradeEmail(supabaseGradeEmailDeps(db, siteOrigin(), sendEmail), body.token).catch((error) => {
+      Sentry.captureException(error, { tags: { route: "grade-email", stage: "send-now" } });
+    });
   }
   return NextResponse.json({ status }, { status: 200 });
 }

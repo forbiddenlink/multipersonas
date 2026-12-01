@@ -7,6 +7,7 @@ import {
   estimatedCallsFor,
 } from "@/lib/limits";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import * as Sentry from "@sentry/nextjs";
 
 /**
  * Per-caller daily cap for this caller. Anonymous callers (`anon:<ip>`) are never trialing.
@@ -25,6 +26,7 @@ async function callerCapForKey(admin: SupabaseClient, callerKey: string): Promis
   if (error && (error.code === "42703" || error.code === "PGRST204")) return callerCapFor(null);
   if (error) {
     console.error("[spend] trial lookup failed, using the trial cap:", error.message);
+    Sentry.captureException(error, { tags: { route: "spend", stage: "trial-lookup" } });
     return TRIAL_CALLER_DAILY_CALL_CAP;
   }
   return callerCapFor(data?.trial_ends_at);
@@ -63,6 +65,7 @@ export async function reserveSpend(personaCount: number, callerKey: string): Pro
 
   if (error) {
     console.error("[spend] reserve RPC failed, refusing run:", error.message);
+    Sentry.captureException(error, { tags: { route: "spend", stage: "reserve" } });
     return false;
   }
 
@@ -93,6 +96,7 @@ export async function releaseSpend(personaCount: number, callerKey?: string): Pr
         "[spend] scoped release RPC failed (reservation will expire at UTC midnight):",
         error.message,
       );
+      Sentry.captureException(error, { tags: { route: "spend", stage: "release-scoped" } });
     }
     return;
   }
@@ -100,5 +104,6 @@ export async function releaseSpend(personaCount: number, callerKey?: string): Pr
   const { error } = await admin.rpc("release_model_calls", { p_calls: planned });
   if (error) {
     console.error("[spend] release RPC failed (reservation will expire at UTC midnight):", error.message);
+    Sentry.captureException(error, { tags: { route: "spend", stage: "release" } });
   }
 }

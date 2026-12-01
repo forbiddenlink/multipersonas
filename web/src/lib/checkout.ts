@@ -8,6 +8,7 @@ import { isFoundingCheckoutOpen, isPlanCheckoutOpen } from "@/lib/founding-check
 import { readProfileWithEffectivePlan } from "@/lib/entitlements";
 import { PLANS, trialPeriodDays, type PlanKey } from "@/lib/plans";
 import { siteOrigin } from "@/lib/site-url";
+import * as Sentry from "@sentry/nextjs";
 
 function checkoutClient(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -51,6 +52,7 @@ async function openReservedCheckout(
       // outcome past that window or let a late retry extend the session lifetime.
       if (Date.now() - Date.parse(reservation.created_at) >= 23 * 60 * 60 * 1000 ||
           typeof frozen.expires_at !== "number" || frozen.expires_at <= Date.now() / 1000 + 31 * 60) {
+        Sentry.captureMessage("Checkout reservation needs billing support", { level: "error", tags: { route: "checkout", stage: "stale-reservation" } });
         return Response.json({ error: "This checkout needs billing support before another can be opened." }, { status: 503 });
       }
       const metadata = { ...frozen.metadata, personaudit_checkout_attempt: reservation.id };
@@ -173,7 +175,8 @@ export async function startPlanCheckout(plan: PlanKey): Promise<Response> {
       success_url: `${origin}/settings?checkout=success`,
       cancel_url: `${origin}${PLANS[plan].cancelPath}?checkout=cancelled`,
     });
-  } catch {
+  } catch (error) {
+    Sentry.captureException(error, { tags: { route: "checkout", stage: "open-session" } });
     return Response.json({ error: "Could not open checkout. Please try again shortly." }, { status: 503 });
   }
 

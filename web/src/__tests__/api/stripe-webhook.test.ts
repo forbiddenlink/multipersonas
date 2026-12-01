@@ -18,8 +18,8 @@ vi.mock("stripe", () => ({
   },
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient }));
-const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
-vi.mock("@sentry/nextjs", () => ({ captureException }));
+const { captureException, captureMessage } = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException, captureMessage }));
 const { captureServerEvent } = vi.hoisted(() => ({ captureServerEvent: vi.fn() }));
 vi.mock("@/lib/analytics-server", () => ({ captureServerEvent }));
 
@@ -69,6 +69,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/stripe/webhook", () => {
+  it("reports an unset webhook secret to Sentry and still returns 400", async () => {
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "");
+    expect((await POST(request())).status).toBe(400);
+    expect(captureMessage).toHaveBeenCalledWith("STRIPE_WEBHOOK_SECRET is not set", expect.objectContaining({ level: "error" }));
+  });
+
+  it("does not report a normal bad-signature request", async () => {
+    constructEvent.mockImplementation(() => { throw new Error("bad sig"); });
+    expect((await POST(request())).status).toBe(400);
+    expect(captureMessage).not.toHaveBeenCalled();
+  });
+
   it("verifies the raw body before granting paid founding access", async () => {
     expect((await POST(request())).status).toBe(200);
     expect(constructEvent).toHaveBeenCalledWith("synthetic-event-body", "synthetic-signature", "synthetic-webhook-secret");

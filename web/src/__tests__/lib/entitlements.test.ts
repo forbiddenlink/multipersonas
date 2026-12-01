@@ -1,4 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException }));
+
 import { PROJECT_LIMITS, getExactPlan, getSessionPlan, readProfileWithEffectivePlan, planAllowsPersonas, planDisplayName, planUpgradeSummary } from "@/lib/entitlements";
 import { PAST_DUE_GRACE_DAYS, isEntitledSubscriptionStatus, pastDueGraceEndsAt, planAfterGrace } from "@/lib/plans";
 
@@ -138,5 +142,17 @@ describe("past_due grace window", () => {
     expect(res.data).toEqual({ plan: "free", stripe_customer_id: "cus_1" });
     const legacy = fakeSupabase({ plan: "pro", stripe_customer_id: "cus_1" }, { code: "PGRST204" });
     expect((await readProfileWithEffectivePlan(legacy.client, "u1", "plan,stripe_customer_id")).data?.plan).toBe("pro");
+  });
+});
+
+describe("getSessionPlan read failure", () => {
+  it("falls back to free and reports the error", async () => {
+    const chain: Record<string, unknown> = {};
+    chain.select = () => chain;
+    chain.eq = () => chain;
+    chain.single = async () => ({ data: null, error: { code: "57014", message: "timeout" } });
+    const supabase = { from: () => chain } as unknown as Parameters<typeof getSessionPlan>[0];
+    expect(await getSessionPlan(supabase, "u1")).toBe("free");
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { tags: { route: "entitlements", stage: "plan-read" } });
   });
 });
