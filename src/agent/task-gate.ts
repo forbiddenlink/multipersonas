@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AgentResult } from "./engine.js";
-import { runErroredBeforeStart } from "./run-errored.js";
+import { runErrored } from "./run-errored.js";
 
 /**
  * CI gating for persona task success (`run`).
@@ -13,8 +13,8 @@ import { runErroredBeforeStart } from "./run-errored.js";
  * Task success is an observation of whether a goal was reached. It says nothing
  * about accessibility, and the gate never reports it as such.
  *
- * An errored run (no model key, browser or model failure before the first step)
- * is not a task outcome. It is neither a regression nor evidence of a pass, so a
+ * An errored run (no model key, browser or model failure at any step before the
+ * goal was reached) is not a task outcome. It is neither a regression nor evidence of a pass, so a
  * baseline-achieved persona that errored makes the gate incomplete (exit 1).
  */
 
@@ -36,7 +36,7 @@ export interface TaskRun {
 }
 
 export function taskStatusOf(result: AgentResult): TaskStatus {
-  if (runErroredBeforeStart(result)) return "errored";
+  if (runErrored(result)) return "errored";
   return result.goalCompleted ? "achieved" : "blocked";
 }
 
@@ -45,8 +45,14 @@ export function taskStatuses(runs: TaskRun[]): Record<string, TaskStatus> {
 }
 
 /** Snapshot the current outcomes. Errored runs are omitted: they say nothing about the task. */
-export function taskBaselineFromResults(runs: TaskRun[], meta: { url?: string; createdAt?: string } = {}): TaskBaseline {
-  const tasks: TaskBaseline["tasks"] = {};
+export function taskBaselineFromResults(
+  runs: TaskRun[],
+  meta: { url?: string; createdAt?: string } = {},
+  previous?: TaskBaseline | null,
+): TaskBaseline {
+  // Keep earlier outcomes for personas this run could not decide (errored or not run),
+  // so one flaky run does not erase the "achieved" entry a later regression needs.
+  const tasks: TaskBaseline["tasks"] = { ...(previous?.tasks ?? {}) };
   for (const [id, status] of Object.entries(taskStatuses(runs))) {
     if (status !== "errored") tasks[id] = status;
   }

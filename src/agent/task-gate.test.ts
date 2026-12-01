@@ -89,6 +89,30 @@ describe("taskBaselineFromResults", () => {
     expect(b).toEqual({ createdAt: "2026-10-28T00:00:00.000Z", url: "https://example.com/", tasks: { buyer: "achieved", reader: "blocked" } });
     expect("broken" in b.tasks).toBe(false);
   });
+
+  it("keeps the previous entry for a persona that errored this time", () => {
+    const b = taskBaselineFromResults(
+      [
+        { persona: { id: "buyer" }, agentResult: errored },
+        { persona: { id: "reader" }, agentResult: achieved },
+      ],
+      {},
+      { tasks: { buyer: "achieved", reader: "blocked", gone: "achieved" } },
+    );
+    expect(b.tasks).toEqual({ buyer: "achieved", reader: "achieved", gone: "achieved" });
+  });
+});
+
+describe("mid-run failures", () => {
+  it("classes a model or browser failure after some steps as errored, not blocked", () => {
+    const midRun = result({ goalCompleted: false, totalSteps: 4, failures: 1 });
+    expect(taskStatuses([{ persona: { id: "p" }, agentResult: midRun }])).toEqual({ p: "errored" });
+  });
+
+  it("still classes a run that stopped without any execution failure as blocked", () => {
+    const outOfSteps = result({ goalCompleted: false, totalSteps: 12, failures: 0 });
+    expect(taskStatuses([{ persona: { id: "p" }, agentResult: outOfSteps }])).toEqual({ p: "blocked" });
+  });
 });
 
 describe("taskStatuses", () => {

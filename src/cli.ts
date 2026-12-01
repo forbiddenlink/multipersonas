@@ -720,10 +720,18 @@ program
     // --update-task-baseline: snapshot current outcomes, exit clean.
     if (options.updateTaskBaseline) {
       const baselinePath = options.taskBaseline ?? "./personaudit-task-baseline.json";
-      const snapshot = taskBaselineFromResults(result.personas, { url, createdAt: new Date().toISOString() });
+      let previousBaseline: TaskBaseline | null = null;
+      if (fs.existsSync(baselinePath)) {
+        try {
+          previousBaseline = taskBaselineSchema.parse(JSON.parse(fs.readFileSync(baselinePath, "utf8")));
+        } catch {
+          console.log(chalk.yellow(`  Existing baseline at ${baselinePath} could not be read; writing a fresh one.`));
+        }
+      }
+      const snapshot = taskBaselineFromResults(result.personas, { url, createdAt: new Date().toISOString() }, previousBaseline);
       fs.writeFileSync(baselinePath, JSON.stringify(snapshot, null, 2));
       console.log(chalk.green(`  Task baseline written to ${baselinePath} (${Object.keys(snapshot.tasks).length} persona goals)`));
-      if (errored > 0) console.log(chalk.yellow(`  ${errored} errored run(s) left out of the baseline.`));
+      if (errored > 0) console.log(chalk.yellow(`  ${errored} errored run(s) kept their previous baseline entry, if any.`));
       console.log("");
       return;
     }

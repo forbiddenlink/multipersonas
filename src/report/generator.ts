@@ -1,6 +1,6 @@
 import type { Finding, AgentResult, ScanCoverage } from "../agent/engine.js";
 import type { BrokenLink } from "../crawler/crawl.js";
-import { runErroredBeforeStart } from "../agent/run-errored.js";
+import { runErrored } from "../agent/run-errored.js";
 import { SEVERITIES, severityRank as domainSeverityRank } from "../domain/vocab.js";
 import type { Persona } from "../personas/types.js";
 import type { Suppression, SuppressionOutcome } from "../crawler/suppressions.js";
@@ -263,7 +263,7 @@ export function generateMarkdownReport(
   };
   const hasTaskEvidence = reports.some((report) => report.agentResult.taskEvidence);
   const achieved = reports.filter((r) => r.agentResult.goalCompleted).length;
-  const erroredCount = reports.filter((r) => runErroredBeforeStart(r.agentResult)).length;
+  const erroredCount = reports.filter((r) => runErrored(r.agentResult)).length;
   const uxFindings = reports.flatMap((r) => deduplicateFindings(r.agentResult.findings));
   const axeGroups = groupAxeByRule(axeFindings);
 
@@ -306,7 +306,7 @@ export function generateMarkdownReport(
   for (const r of reports) {
     const n = deduplicateFindings(r.agentResult.findings).length;
     lines.push(
-      `| ${r.persona.name} (${r.persona.id}) | ${r.agentResult.goalCompleted ? "✅" : runErroredBeforeStart(r.agentResult) ? "errored" : "❌"} | ${r.agentResult.totalSteps} | ${r.agentResult.pagesVisited.length} | ${n} |`,
+      `| ${r.persona.name} (${r.persona.id}) | ${r.agentResult.goalCompleted ? "✅" : runErrored(r.agentResult) ? "errored" : "❌"} | ${r.agentResult.totalSteps} | ${r.agentResult.pagesVisited.length} | ${n} |`,
     );
   }
   lines.push("");
