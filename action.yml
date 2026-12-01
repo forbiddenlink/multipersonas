@@ -87,7 +87,9 @@ runs:
       working-directory: ${{ github.action_path }}
       env:
         COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-      run: corepack pnpm install --frozen-lockfile
+      # Only the CLI package: the workspace's web/ and worker/ apps are not needed to
+      # run the gate, and installing them pulls their postinstall binary downloads too.
+      run: corepack pnpm install --frozen-lockfile --filter personaudit
     # Saved straight after install, before anything else touches the runner.
     - name: Save the pnpm store
       if: steps.deps-cache.outputs.cache-hit != 'true'

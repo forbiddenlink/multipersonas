@@ -8,7 +8,7 @@ This is a pnpm workspace monorepo: the CLI/engine at the repo root, plus `web/` 
 
 ## Stack
 
-- Node >=20 (root `engines`); Vercel deploys `web/` on Node 24.x
+- Node >=22.12 (root `engines`; commander, chalk and ai require it); Vercel deploys `web/` on Node 24.x
 - TypeScript 6.0.3
 - CLI/engine deps: `playwright` ^1.64.1, `@axe-core/playwright` ^4.13.0, `ai` ^7.0.84 + `@ai-sdk/anthropic` ^4.0.45, `commander` ^15.0.0, `zod` ^4.4.3, `vitest` 4.1.11
 - `web/`: Next.js 16.4.5, React 19.2.8, Tailwind CSS 4.3.3, `@base-ui/react` ^1.7.0, `@supabase/ssr` + `@supabase/supabase-js`, Stripe 22.4.0, `@sentry/nextjs` ^10.71.0, PostHog (`posthog-js`), `shadcn` 4.19.0, Playwright for e2e
