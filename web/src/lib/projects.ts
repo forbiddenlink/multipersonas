@@ -40,18 +40,24 @@ export async function listProjects(supabase: SB): Promise<ProjectListItem[]> {
 
 /** PostgREST code for `.single()` matching zero rows. */
 const NO_ROWS_CODE = "PGRST116";
+/** Postgres code for an invalid input syntax, e.g. a non-uuid string cast to uuid. */
+const INVALID_TEXT_CODE = "22P02";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Fetch a single project by id. Returns null if missing or not owned (RLS).
  * Throws on any other read failure so it is distinguishable from "not found".
  */
 export async function getProject(supabase: SB, id: string): Promise<Project | null> {
+  // A malformed id can never match a row; Postgres would throw on the uuid cast and
+  // surface as the generic error boundary instead of a 404.
+  if (!UUID_RE.test(id)) return null;
   const { data, error } = await supabase
     .from("projects")
     .select(DETAIL_COLUMNS)
     .eq("id", id)
     .single();
-  if (error && error.code !== NO_ROWS_CODE) {
+  if (error && error.code !== NO_ROWS_CODE && error.code !== INVALID_TEXT_CODE) {
     throw new Error(`Could not load project: ${error.message}`);
   }
   return data ?? null;
