@@ -1,6 +1,6 @@
 {
   "name": "personaudit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Accessibility scanning that crawls behind a login and runs axe-core at every state it reaches. Keyless CI gate.",
   "type": "module",
   "main": "./dist/agent/orchestrator.js",
@@ -69,7 +69,7 @@
     "check:bundle": "node scripts/check-bundle-budget.mjs web",
     "smoke:prod": "node scripts/prod-smoke.mjs",
     "test": "vitest run",
-    "test:browser": "MP_BROWSER_TESTS=1 vitest run src/agent/browser-conditions.browser.test.ts",
+    "test:browser": "MP_BROWSER_TESTS=1 vitest run src/agent/browser-conditions.browser.test.ts src/agent/axe-scan.browser.test.ts",
     "test:watch": "vitest",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
     "prepublishOnly": "tsc"
@@ -117,7 +117,7 @@
   },
   "pnpm": {
     "overrides": {
-      "glob@13": ">=14.0.4 <15",
+      "glob@13": ">=14.0.6 <15",
       "minimatch@10": ">=11.0.5 <12",
       "next": ">=16.4.5 <17",
       "undici": ">=8.12.2 <9",
@@ -136,6 +136,7 @@
       "brace-expansion@1": ">=1.1.21 <2",
       "@modelcontextprotocol/sdk": ">=1.31.0 <2",
       "source-map-js": ">=1.2.2 <2",
+      "cross-spawn@7": ">=7.1.0 <8",
       "proxy-addr": ">=2.0.8 <3",
       "postcss-selector-parser": ">=7.1.6 <8",
       "body-parser": ">=2.4.0 <3",

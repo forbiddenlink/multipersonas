@@ -92,21 +92,30 @@ async function openReservedCheckout(
   throw new Error("Checkout reservation changed; retry");
 }
 
+/** Subscription states that can no longer bill. Anything else may still charge or recover. */
+const TERMINAL_SUBSCRIPTION_STATUSES: ReadonlySet<string> = new Set(["canceled", "incomplete_expired"]);
+
 /**
- * The free trial is for a first subscription only. A customer who trialled, cancelled
- * and came back would otherwise get a fresh 14 days on every checkout. A customer id is
- * only stored once a subscription event has been processed, so a missing id means no
- * prior subscription. If Stripe cannot be read, the trial is withheld rather than
- * granted twice; the buyer still sees the exact terms on Stripe's page before paying.
+ * Reads the customer's subscription history once. It answers two questions:
+ * - `blocking`: is any subscription still alive in Stripe? The profile plan is derived
+ *   from the effective plan, so it reads free after a past_due grace window lapses while
+ *   Stripe can keep retrying that invoice. Opening a second subscription then risks a
+ *   double charge if the old one recovers. A customer id is only stored once a
+ *   subscription event has been processed, so a missing id means nothing to check.
+ * - `hadAny`: has this customer ever subscribed? The free trial is for a first
+ *   subscription only, so a returning customer gets none.
+ * Throws if Stripe cannot be read; the caller fails closed.
  */
-async function hadSubscription(stripe: Stripe, customerId: string | null | undefined): Promise<boolean> {
-  if (!customerId) return false;
-  try {
-    const page = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 1 });
-    return page.data.length > 0;
-  } catch {
-    return true;
-  }
+async function readSubscriptionHistory(
+  stripe: Stripe,
+  customerId: string | null | undefined,
+): Promise<{ blocking: boolean; hadAny: boolean }> {
+  if (!customerId) return { blocking: false, hadAny: false };
+  const page = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 });
+  return {
+    blocking: page.data.some((subscription) => !TERMINAL_SUBSCRIPTION_STATUSES.has(subscription.status)),
+    hadAny: page.data.length > 0,
+  };
 }
 
 /**
@@ -149,7 +158,21 @@ export async function startPlanCheckout(plan: PlanKey): Promise<Response> {
 
   const origin = siteOrigin();
   const metadata = { personaudit_plan: plan, supabase_user_id: user.id };
-  const trialDays = (await hadSubscription(stripe, profile.stripe_customer_id)) ? 0 : trialPeriodDays();
+  let history: Awaited<ReturnType<typeof readSubscriptionHistory>>;
+  try {
+    history = await readSubscriptionHistory(stripe, profile.stripe_customer_id);
+  } catch (error) {
+    // Fail closed: a blocked checkout is a retry, a missed past_due subscription is a double charge.
+    Sentry.captureException(error, { tags: { route: "checkout", stage: "subscription-guard" } });
+    return Response.json({ error: "Could not verify your billing status. Please try again shortly." }, { status: 503 });
+  }
+  if (history.blocking) {
+    return Response.json(
+      { error: "Your account already has a subscription in Stripe that needs attention. Use Manage billing in Settings to update your payment method or cancel it." },
+      { status: 409 },
+    );
+  }
+  const trialDays = history.hadAny ? 0 : trialPeriodDays();
   const admin = createAdminClient();
   if (!admin) return Response.json({ error: "Checkout is not available yet." }, { status: 503 });
   try {

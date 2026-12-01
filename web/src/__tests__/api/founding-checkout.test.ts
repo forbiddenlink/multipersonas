@@ -2,6 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const { captureException, captureMessage } = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException, captureMessage }));
+
 const { getUser, createSession, retrieveSession, retrieveSubscription, listSubscriptions, readProfile, getAdmin } = vi.hoisted(() => ({
   getUser: vi.fn(),
   listSubscriptions: vi.fn(),
@@ -94,6 +97,7 @@ describe("POST /api/checkout/founding", () => {
     }));
     retrieveSubscription.mockImplementation(async () => ({ status: subscriptionStatus }));
     readProfile.mockResolvedValue({ data: { plan: "free", stripe_customer_id: null }, error: null });
+    listSubscriptions.mockResolvedValue({ data: [] });
     ({ POST } = await import("@/app/api/checkout/founding/route"));
   });
 
@@ -271,12 +275,48 @@ describe("POST /api/checkout/founding", () => {
     expect(createSession.mock.calls[0]?.[0].subscription_data).not.toHaveProperty("trial_period_days");
   });
 
-  it("withholds the trial when Stripe history cannot be read", async () => {
-    vi.stubEnv("STRIPE_TRIAL_DAYS", "14");
+  it.each(["past_due", "unpaid", "incomplete", "paused", "active", "trialing"])(
+    "refuses a new checkout while a %s subscription still exists on the customer",
+    async (status) => {
+      readProfile.mockResolvedValue({ data: { plan: "free", stripe_customer_id: "cus_synthetic" }, error: null });
+      listSubscriptions.mockResolvedValue({ data: [{ id: "sub_old", status }] });
+      const response = await POST(new Request("https://personaudit.com/api/checkout/founding", { method: "POST" }));
+      expect(response.status).toBe(409);
+      expect(((await response.json()) as { error: string }).error).toMatch(/Manage billing/);
+      expect(createSession).not.toHaveBeenCalled();
+      expect(reservation).toBeNull();
+    },
+  );
+
+  it("refuses when a live subscription sits behind canceled ones", async () => {
     readProfile.mockResolvedValue({ data: { plan: "free", stripe_customer_id: "cus_synthetic" }, error: null });
-    listSubscriptions.mockRejectedValue(new Error("stripe down"));
+    listSubscriptions.mockResolvedValue({ data: [{ id: "sub_new", status: "past_due" }, { id: "sub_old", status: "canceled" }] });
+    expect((await POST(new Request("https://personaudit.com/api/checkout/founding"))).status).toBe(409);
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it.each(["canceled", "incomplete_expired"])("opens checkout when the customer only has %s subscriptions", async (status) => {
+    readProfile.mockResolvedValue({ data: { plan: "free", stripe_customer_id: "cus_synthetic" }, error: null });
+    listSubscriptions.mockResolvedValue({ data: [{ id: "sub_old", status }] });
     expect((await POST(new Request("https://personaudit.com/api/checkout/founding"))).status).toBe(200);
-    expect(createSession.mock.calls[0]?.[0].subscription_data).not.toHaveProperty("trial_period_days");
+    expect(createSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the subscription lookup when the account has no Stripe customer", async () => {
+    readProfile.mockResolvedValue({ data: { plan: "free", stripe_customer_id: null }, error: null });
+    expect((await POST(new Request("https://personaudit.com/api/checkout/founding"))).status).toBe(200);
+    expect(listSubscriptions).not.toHaveBeenCalled();
+  });
+
+  it("fails closed and reports to Sentry when Stripe subscriptions cannot be read", async () => {
+    readProfile.mockResolvedValue({ data: { plan: "free", stripe_customer_id: "cus_synthetic" }, error: null });
+    listSubscriptions.mockRejectedValue(new Error("private stripe detail"));
+    const response = await POST(new Request("https://personaudit.com/api/checkout/founding"));
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private stripe detail");
+    expect(createSession).not.toHaveBeenCalled();
+    expect(reservation).toBeNull();
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ tags: expect.objectContaining({ route: "checkout", stage: "subscription-guard" }) }));
   });
 
   it("returns a retryable response without leaking provider errors", async () => {
