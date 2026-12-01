@@ -69,7 +69,7 @@
     "check:bundle": "node scripts/check-bundle-budget.mjs web",
     "smoke:prod": "node scripts/prod-smoke.mjs",
     "test": "vitest run",
-    "test:browser": "MP_BROWSER_TESTS=1 vitest run src/agent/browser-conditions.browser.test.ts",
+    "test:browser": "MP_BROWSER_TESTS=1 vitest run src/agent/browser-conditions.browser.test.ts src/agent/axe-scan.browser.test.ts",
     "test:watch": "vitest",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
     "prepublishOnly": "tsc"
