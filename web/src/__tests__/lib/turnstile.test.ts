@@ -18,6 +18,19 @@ describe("verifyTurnstile", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("fails closed in production when no secret is configured (SEC-103)", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      expect(await verifyTurnstile("any-token", "1.2.3.4", undefined)).toEqual({ configured: false, ok: false });
+      expect(await verifyTurnstile("any-token", "1.2.3.4", "  ")).toEqual({ configured: false, ok: false });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("treats an empty-string secret as unconfigured", async () => {
     expect(await verifyTurnstile("t", undefined, "   ")).toEqual({
       configured: false,

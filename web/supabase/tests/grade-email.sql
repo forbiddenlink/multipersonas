@@ -22,7 +22,7 @@ begin
   if exists (select 1 from pg_policies where tablename = 'grade_email_requests') then
     raise exception 'grade_email_requests must have no policies';
   end if;
-  if has_function_privilege('anon', 'public.request_grade_email(uuid,text,text,int,text,int,int)', 'execute')
+  if has_function_privilege('anon', 'public.request_grade_email(uuid,text,text,int,text,int,int,text,int)', 'execute')
      or has_function_privilege('authenticated', 'public.claim_grade_email(uuid)', 'execute') then
     raise exception 'grade email functions must be service-role only';
   end if;
@@ -63,6 +63,12 @@ begin
   update public.rate_limits set count = 5 where key = 'ip:t';
   if public.request_grade_email(v_token2, 'c@example.com', 'ip:t', 5, 'to:c', 3, 86400) <> 'rate_limited' then
     raise exception 'caller cap must refuse';
+  end if;
+  -- Alias-base cap (SEC-101): an exhausted extra key refuses even with fresh caller and recipient keys.
+  insert into public.rate_limits (key, count, window_start) values ('base:v', 3, now())
+    on conflict (key) do update set count = 3, window_start = now();
+  if public.request_grade_email(v_token2, 'v+z@example.com', 'ip:fresh', 5, 'to:fresh', 3, 86400, 'base:v', 3) <> 'rate_limited' then
+    raise exception 'alias-base cap must refuse';
   end if;
 
   -- Finish the grade: exactly one claim wins, the second is refused while leased.

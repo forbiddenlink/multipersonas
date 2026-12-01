@@ -12,6 +12,10 @@ export const GRADE_EMAIL_MAX_LENGTH = 254;
 export const GRADE_EMAIL_LIMITS = {
   perCaller: { max: 5, windowSeconds: 24 * 60 * 60 },
   perRecipient: { max: 3, windowSeconds: 24 * 60 * 60 },
+  // Off the alias providers, "+tag" addresses are separate recipient buckets, so one inbox
+  // could be reached through endless aliases. This second cap groups every "+tag" variant of
+  // one local part (SEC-101). Never a whole-domain cap: that would let a stranger block a company.
+  perAliasBase: { max: 3, windowSeconds: 24 * 60 * 60 },
 } as const;
 
 const LOCAL_CHARS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
@@ -62,6 +66,21 @@ const PLUS_ALIAS_DOMAINS = new Set([
  * Gmail also strips dots and folds googlemail.com into gmail.com. The submitted address is
  * still what mail is sent to.
  */
+/**
+ * "local@domain" with any "+tag" removed, for an address off the alias providers that has
+ * one; otherwise null, because canonicalMailbox already covers it. Used only as a second quota
+ * identity. Where "+" is a literal character this can group two real mailboxes, but either one
+ * could already be capped by sending to it directly, so it adds no new way to block anyone.
+ */
+export function aliasBase(email: string): string | null {
+  const at = email.lastIndexOf("@");
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const plus = local.indexOf("+");
+  if (plus <= 0 || PLUS_ALIAS_DOMAINS.has(domain) || domain === "googlemail.com") return null;
+  return `${local.slice(0, plus)}@${domain}`;
+}
+
 export function canonicalMailbox(email: string): string {
   const at = email.lastIndexOf("@");
   let local = email.slice(0, at);
