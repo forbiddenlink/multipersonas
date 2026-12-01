@@ -473,6 +473,12 @@ program
       console.error(chalk.red("  --fail-on-task-regression needs --task-baseline <file>"));
       process.exit(1);
     }
+    // A gate with nothing to compare against has not passed. Exiting 0 let a typo'd path, or a
+    // baseline never committed, pass CI forever (ENG-003). Checked before any model call.
+    if (options.failOnTaskRegression && !options.updateTaskBaseline && options.taskBaseline && !fs.existsSync(options.taskBaseline)) {
+      console.error(chalk.red(`  Task gate cannot run: no task baseline at ${options.taskBaseline}. Create and commit one with --update-task-baseline.`));
+      process.exit(1);
+    }
     // Validated before any model call so a malformed file fails in seconds, not after the run.
     let taskBaseline: TaskBaseline | null = null;
     if (!options.updateTaskBaseline && options.taskBaseline && fs.existsSync(options.taskBaseline)) {
@@ -743,9 +749,10 @@ program
     // --fail-on-task-regression: the CI gate. Fail only when a goal that achieved in the baseline no longer does.
     if (options.failOnTaskRegression) {
       if (!taskBaseline) {
-        console.log(chalk.yellow(`  No task baseline at ${options.taskBaseline} yet, so nothing can regress. Create one with --update-task-baseline.`));
+        // Unreachable after the pre-run check; kept fail-closed in case the file vanished mid-run.
+        console.log(chalk.red(`  Task gate cannot run: no task baseline at ${options.taskBaseline}.`));
         console.log("");
-        return;
+        process.exit(1);
       }
       const gate = evaluateTaskGate(taskStatuses(result.personas), taskBaseline);
       if (gate.newlyAchieved.length > 0) {
