@@ -289,13 +289,32 @@ export function computeGrade(pages: PageAxe[]): GradeReport {
  * beside three critical failures (W3C "bad" demo, graded 2026-10-06) while the same page
  * explained that a critical failure holds the letter at C. The aggregated rules carry
  * impact and WCAG tags, which is all the cap reads; the stored score is left as is.
+ *
+ * The earliest reports have no rule list (or an empty one), only aggregate counts. There an
+ * impact counts as a WCAG failure only when the counts prove it: more violations at that
+ * impact than there are non-WCAG violations in total (#275). Anything weaker is left alone.
  */
-export function withCurrentSeverityCap<T extends Pick<GradeReport, "grade" | "rules" | "cappedBy">>(
-  report: T,
-): T & { cappedOnRead?: true } {
-  if (report.cappedBy || !Array.isArray(report.rules) || !LETTERS.includes(report.grade)) return report;
+export function withCurrentSeverityCap<
+  T extends Pick<GradeReport, "grade" | "cappedBy"> & {
+    rules?: GradeReport["rules"];
+    totalViolations?: number;
+    wcagAAViolations?: number;
+    byImpact?: Partial<Record<Impact, number>>;
+  },
+>(report: T): T & { cappedOnRead?: true } {
+  if (report.cappedBy || !LETTERS.includes(report.grade)) return report;
   const present = new Set<Impact>();
-  for (const r of report.rules) if (r.wcagAA && r.nodes > 0) present.add(r.impact);
+  if (Array.isArray(report.rules) && report.rules.length > 0) {
+    for (const r of report.rules) if (r.wcagAA && r.nodes > 0) present.add(r.impact);
+  } else {
+    const { totalViolations: total, wcagAAViolations: wcag, byImpact } = report;
+    if (typeof total !== "number" || typeof wcag !== "number" || !byImpact || wcag <= 0) return report;
+    const nonWcag = Math.max(0, total - wcag);
+    for (const impact of IMPACTS) {
+      const n = byImpact[impact];
+      if (typeof n === "number" && n > nonWcag) present.add(impact);
+    }
+  }
   const cap = SEVERITY_CAPS.find((c) => present.has(c.impact));
   if (!cap || LETTERS.indexOf(report.grade) >= LETTERS.indexOf(cap.maxGrade)) return report;
   return { ...report, grade: cap.maxGrade, cappedBy: cap, cappedOnRead: true };

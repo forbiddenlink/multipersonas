@@ -297,4 +297,32 @@ describe("withCurrentSeverityCap (stored reports)", () => {
     const legacy = withCurrentSeverityCap(stored("A", fresh.rules));
     expect(legacy.grade).toBe(fresh.grade);
   });
+
+  describe("legacy reports with counts but no rule detail (#275)", () => {
+    const counts = (rules: GradeRuleHit[] | undefined, total: number, wcag: number, byImpact: Partial<GradeReport["byImpact"]>) => ({
+      grade: "A" as const, score: 98, totalViolations: total, wcagAAViolations: wcag,
+      byImpact: { ...emptyImpacts, ...byImpact }, ...(rules ? { rules } : {}),
+    });
+
+    it.each([["missing", undefined], ["empty", []]] as const)("caps when rules are %s and counts prove a critical WCAG failure", (_label, rules) => {
+      const out = withCurrentSeverityCap(counts(rules as GradeRuleHit[] | undefined, 1, 1, { critical: 1 }));
+      expect(out.grade).toBe("C");
+      expect(out.cappedOnRead).toBe(true);
+      expect(out.score).toBe(98);
+    });
+
+    it("does not cap when the critical violation could be a best-practice one", () => {
+      const out = withCurrentSeverityCap(counts(undefined, 2, 1, { critical: 1, moderate: 1 }));
+      expect(out.grade).toBe("A");
+    });
+
+    it("caps serious at B when serious outnumbers every non-WCAG violation", () => {
+      expect(withCurrentSeverityCap(counts([], 3, 2, { serious: 2, minor: 1 })).grade).toBe("B");
+    });
+
+    it("leaves a report with no WCAG violations alone", () => {
+      const report = counts(undefined, 2, 0, { critical: 2 });
+      expect(withCurrentSeverityCap(report)).toBe(report);
+    });
+  });
 });
