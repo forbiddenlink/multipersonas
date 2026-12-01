@@ -5,6 +5,7 @@ import { buildGradeEmail } from "@/lib/grade-email-template";
 import {
   GRADE_EMAIL_LIMITS,
   canonicalMailbox,
+  cappedDomain,
   type GradeEmailCaptureStatus,
 } from "@/lib/grade-email";
 import type { OutgoingEmail } from "@/lib/email";
@@ -40,6 +41,11 @@ export function isMissingMigration(error: { code?: string; message: string } | n
 }
 
 /** Hash of the canonical mailbox for the per-recipient cap: aliases share a bucket and rate_limits never stores the address. */
+export function domainKey(email: string): string | null {
+  const domain = cappedDomain(email);
+  return domain ? `gradeemail:domain:${createHash("sha256").update(domain).digest("hex")}` : null;
+}
+
 export function recipientKey(email: string): string {
   return `gradeemail:to:${createHash("sha256").update(canonicalMailbox(email)).digest("hex")}`;
 }
@@ -63,6 +69,8 @@ export async function captureGradeEmail(
       p_to_key: recipientKey(input.email),
       p_to_max: GRADE_EMAIL_LIMITS.perRecipient.max,
       p_window_seconds: GRADE_EMAIL_LIMITS.perCaller.windowSeconds,
+      p_domain_key: domainKey(input.email),
+      p_domain_max: GRADE_EMAIL_LIMITS.perDomain.max,
     });
     if (error) {
       if (!isMissingMigration(error)) {

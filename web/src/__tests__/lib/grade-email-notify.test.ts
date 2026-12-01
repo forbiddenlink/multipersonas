@@ -190,6 +190,29 @@ describe("captureGradeEmail", () => {
     expect(String(args.p_to_key)).not.toContain("visitor");
   });
 
+  it("caps a non-alias domain as a whole, so +tag aliases cannot dodge the recipient cap (SEC-101)", async () => {
+    const keys: string[] = [];
+    for (const email of ["victim+a@corp.example", "victim+b@corp.example"]) {
+      const db = rpcOk("saved");
+      await captureGradeEmail(db, { token: TOKEN, email, ip: "ip" });
+      const [, args] = db.rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
+      expect(args.p_domain_max).toBe(20);
+      expect(String(args.p_domain_key)).toMatch(/^gradeemail:domain:[0-9a-f]{64}$/);
+      expect(String(args.p_domain_key)).not.toContain("corp");
+      keys.push(String(args.p_domain_key));
+    }
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("does not domain-cap the alias providers, where one stranger could block everyone", async () => {
+    for (const email of ["someone+x@gmail.com", "someone@googlemail.com", "a@outlook.com"]) {
+      const db = rpcOk("saved");
+      await captureGradeEmail(db, { token: TOKEN, email, ip: "ip" });
+      const [, args] = db.rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
+      expect(args.p_domain_key).toBeNull();
+    }
+  });
+
   it.each(["saved", "exists", "not_found", "expired", "rate_limited"] as const)("passes %s through", async (status) => {
     expect(await captureGradeEmail(rpcOk(status), { token: TOKEN, email: ADDRESS, ip: "ip" })).toBe(status);
   });

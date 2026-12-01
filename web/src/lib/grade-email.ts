@@ -12,6 +12,9 @@ export const GRADE_EMAIL_MAX_LENGTH = 254;
 export const GRADE_EMAIL_LIMITS = {
   perCaller: { max: 5, windowSeconds: 24 * 60 * 60 },
   perRecipient: { max: 3, windowSeconds: 24 * 60 * 60 },
+  // Off the alias providers, "+tag" addresses are separate recipient buckets, so one inbox
+  // could be reached through endless aliases. This bounds a whole domain instead (SEC-101).
+  perDomain: { max: 20, windowSeconds: 24 * 60 * 60 },
 } as const;
 
 const LOCAL_CHARS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
@@ -62,6 +65,16 @@ const PLUS_ALIAS_DOMAINS = new Set([
  * Gmail also strips dots and folds googlemail.com into gmail.com. The submitted address is
  * still what mail is sent to.
  */
+/**
+ * The domain to cap, or null when the per-recipient cap already covers it: on the alias
+ * providers every "+tag" folds into one mailbox, and a shared cap there would let one
+ * stranger block grade emails for everyone on Gmail.
+ */
+export function cappedDomain(email: string): string | null {
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  return PLUS_ALIAS_DOMAINS.has(domain) || domain === "googlemail.com" ? null : domain;
+}
+
 export function canonicalMailbox(email: string): string {
   const at = email.lastIndexOf("@");
   let local = email.slice(0, at);
