@@ -161,6 +161,7 @@ export function createServer(version: string, options: ServerOptions = {}): McpS
           pagesVisited: result.pagesVisited,
           skipped: result.skipped,
           brokenLinks: result.brokenLinks,
+          needsReview: result.needsReview,
           baselineKeys: baseline ? new Set(baseline.keys) : null,
           baselinePath: input.baseline,
           fixed: gate.fixed,

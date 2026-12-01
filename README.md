@@ -42,7 +42,7 @@ npx personaudit scan https://your-site.com
 
 `mpersonas` still works as an alias for `personaudit`.
 
-Requires Node 20 or newer (`engines` in `package.json`) and Chromium (`npx playwright install chromium`). Live site: https://personaudit.com.
+Requires Node 22.12 or newer (`engines` in `package.json`) and Chromium (`npx playwright install chromium`). Live site: https://personaudit.com.
 
 ## Usage
 

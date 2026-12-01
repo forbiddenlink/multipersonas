@@ -343,7 +343,7 @@ program
       return;
     }
 
-    const { grade, score, byImpact, wcagAAViolations, rules, totalViolations } = result.report;
+    const { grade, score, byImpact, wcagAAViolations, rules, totalViolations, cappedBy } = result.report;
     const gradeColor =
       grade === "A" || grade === "B"
         ? chalk.cyan
@@ -353,6 +353,10 @@ program
 
     console.log("");
     console.log(`  Grade: ${gradeColor.bold(grade)}  Score: ${chalk.bold(`${score}/100`)}`);
+    if (cappedBy) {
+      // Without this, "Grade C, Score 98" reads as a bug in the grader.
+      console.log(chalk.dim(`  Letter held at ${cappedBy.maxGrade}: a ${cappedBy.impact} WCAG A/AA failure caps the grade, whatever the score.`));
+    }
     console.log(chalk.dim(`  Scanned ${result.pagesVisited.length} public state(s)`));
     console.log("");
     console.log(chalk.bold("  Violations by Impact:"));

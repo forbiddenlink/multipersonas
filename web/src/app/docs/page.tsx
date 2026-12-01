@@ -52,7 +52,7 @@ export default function DocsPage() {
         <h2 id="install">Install</h2>
         <p>
           The package is published on npm, so <code>npx</code> runs it with nothing installed
-          ahead of time. Node 20 or newer.
+          ahead of time. Node 22.12 or newer.
         </p>
         <ContentCodeBlock label="run once" code="npx personaudit scan https://example.com" />
         <p>
