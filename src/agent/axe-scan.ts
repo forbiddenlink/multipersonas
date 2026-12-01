@@ -98,6 +98,11 @@ async function findClickableNotFocusable(page: Page): Promise<AxeViolation[]> {
       .filter((el) => !native.has(el.tagName))
       .filter((el) => !el.hasAttribute("tabindex"))
       .filter((el) => !interactiveRoles.has((el.getAttribute("role") ?? "").toLowerCase()))
+      // Already covered: a focusable ancestor (the click bubbles to a control a
+      // keyboard user can reach) or a focusable descendant (the wrapper is just
+      // a delegate for it). parentElement, so the element itself is not matched.
+      .filter((el) => !el.parentElement?.closest('a[href],button,[tabindex],[role="button"],[role="link"]'))
+      .filter((el) => !el.querySelector('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])'))
       .map((el) => {
         let selector: string;
         if (el.id) {
