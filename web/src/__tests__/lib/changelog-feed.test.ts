@@ -23,7 +23,8 @@ describe("buildChangelogFeed", () => {
     const first = CHANGELOG[0]!;
     expect(xml).toContain(`<pubDate>${rfc822(first.date)}</pubDate>`);
     expect(xml).toContain(`${CHANGELOG_PR_BASE}/${first.pr}`);
-    expect(xml).toContain("personaudit mcp runs a local MCP server");
+    // Compare up to the first XML-escaped character so the check tracks whatever entry is newest.
+    expect(xml).toContain(first.text.split(/[<>&"']/)[0]);
   });
 
   it("escapes XML special characters in entry text", () => {
