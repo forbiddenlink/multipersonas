@@ -35,7 +35,7 @@ export function regradePath(entryUrl: string): string {
  * with the version of the installed engine. Keep this in step with the axe-core the
  * crawler runs (a test compares it to the installed package).
  */
-export const AXE_DOCS_VERSION = "4.13";
+export const AXE_DOCS_VERSION = "4.14";
 
 export function dequeRuleUrl(ruleId: string): string {
   return `https://dequeuniversity.com/rules/axe/${AXE_DOCS_VERSION}/${encodeURIComponent(ruleId)}`;

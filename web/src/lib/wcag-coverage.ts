@@ -13,7 +13,7 @@ import { WCAG22_AA_CATALOG } from "./wcag-catalog";
  *
  * "Runs in our scans" means the tag filter in `src/agent/axe-scan.ts`: a rule with a WCAG
  * level tag that is neither `experimental` nor `deprecated`. Verified against axe-core
- * 4.13.0 (target-size is off by default but runs under that filter; the other five rules
+ * 4.14.1 (target-size is off by default but runs under that filter; the other five rules
  * below do not). `wcag-coverage.test.ts` re-derives both tables from the installed axe-core,
  * so a rule axe adds, renames or retires fails the build instead of drifting.
  */
@@ -36,6 +36,7 @@ export const AXE_RULES_BY_CRITERION: Readonly<Record<string, readonly string[]>>
   "2.4.1": ["bypass"],
   "2.4.2": ["document-title"],
   "2.4.4": ["area-alt", "link-name"],
+  "2.5.3": ["label-content-name-mismatch"],
   "2.5.8": ["target-size"],
   "3.1.1": ["html-has-lang", "html-lang-valid", "html-xml-lang-mismatch"],
   "3.1.2": ["valid-lang"],
@@ -54,7 +55,6 @@ export const AXE_RULES_BY_CRITERION: Readonly<Record<string, readonly string[]>>
 export const AXE_UNRUN_RULES_BY_CRITERION: Readonly<Record<string, readonly string[]>> = {
   "1.2.1": ["audio-caption"],
   "1.3.4": ["css-orientation-lock"],
-  "2.5.3": ["label-content-name-mismatch"],
 };
 
 /**
