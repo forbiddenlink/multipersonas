@@ -203,7 +203,7 @@ export default function DocsPage() {
         />
         <p>
           Exit codes: <code>0</code> no goal regressed, <code>2</code> a goal regressed,{" "}
-          <code>1</code> error or incomplete. A persona that errored is never written to the
+          <code>1</code> error or incomplete, including a missing baseline file. A persona that errored is never written to the
           baseline, and if one that reached its goal in the baseline errors, the gate exits{" "}
           <code>1</code> rather than guessing.
         </p>

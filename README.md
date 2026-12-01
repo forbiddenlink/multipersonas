@@ -139,7 +139,7 @@ npx personaudit run https://app.example.com --session session.json \
   --task-baseline personaudit-task-baseline.json --fail-on-task-regression
 ```
 
-Exit codes: `0` no goal regressed, `2` a goal regressed, `1` error or incomplete. An errored run (no API key, model or browser failure before the first step) is neither a pass nor a regression. If a persona that achieved in the baseline errored, the gate exits `1`. Errored runs are never written to the baseline.
+Exit codes: `0` no goal regressed, `2` a goal regressed, `1` error or incomplete, including a missing baseline file. An errored run (no API key, model or browser failure before the first step) is neither a pass nor a regression. If a persona that achieved in the baseline errored, the gate exits `1`. Errored runs are never written to the baseline.
 
 If Chromium is missing, run `npx playwright install chromium`.
 
