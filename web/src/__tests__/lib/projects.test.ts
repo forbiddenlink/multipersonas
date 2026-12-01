@@ -82,6 +82,8 @@ describe("listProjects", () => {
   });
 });
 
+const PID = "11111111-1111-4111-8111-111111111111";
+
 describe("getProject", () => {
   it("returns the project when found", async () => {
     const row = {
@@ -94,9 +96,9 @@ describe("getProject", () => {
       updated_at: "t1",
     };
     const supabase = makeSupabase({ data: row, error: null });
-    const result = await getProject(supabase as never, "p1");
+    const result = await getProject(supabase as never, PID);
     expect(result).toEqual(row);
-    expect(supabase.query.calls.eq).toEqual(["id", "p1"]);
+    expect(supabase.query.calls.eq).toEqual(["id", PID]);
   });
 
   it("returns null when missing or not owned (RLS)", async () => {
@@ -107,7 +109,7 @@ describe("getProject", () => {
 
   it("throws on a real read failure instead of reporting not found", async () => {
     const supabase = makeSupabase({ data: null, error: { message: "connection refused", code: "08006" } as never });
-    await expect(getProject(supabase as never, "p1")).rejects.toThrow("Could not load project: connection refused");
+    await expect(getProject(supabase as never, PID)).rejects.toThrow("Could not load project: connection refused");
   });
 });
 
