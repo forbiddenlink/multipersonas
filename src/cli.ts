@@ -1048,7 +1048,14 @@ program
       process.exit(1);
     }
 
-    deleteCustomPersona(id);
+    try {
+      deleteCustomPersona(id);
+    } catch (error) {
+      // A file saved before the id rule loads and runs, but its id fails validation here.
+      console.error(chalk.red(`  ${error instanceof Error ? error.message : String(error)}`));
+      console.error(chalk.dim("  Delete its JSON file under ./mpersonas/ (or ~/.mpersonas/personas/) by hand."));
+      process.exit(1);
+    }
     console.log(chalk.green(`Deleted custom persona: ${id}`));
   });
 
@@ -1057,5 +1064,9 @@ program.parseAsync().catch((error: unknown) => {
     console.error(chalk.red(`  ${error.message}`));
     process.exit(1);
   }
-  throw error;
+  // Expected failures (an entry URL that 404s, a failed scan) get one red line, not a stack.
+  // Exit 1 is error; 2 stays reserved for gate failures.
+  console.error(chalk.red(`  ${error instanceof Error ? error.message : String(error)}`));
+  if (process.env.DEBUG && error instanceof Error && error.stack) console.error(chalk.dim(error.stack));
+  process.exit(1);
 });

@@ -115,7 +115,8 @@ export async function POST(request: Request) {
     action: "grade.job_queued",
     resourceType: "audit_job",
     resourceId: scan.job_id,
-    metadata: { kind: "grade", token: scan.token },
+    // Never the token: it is the only capability for the result page and email capture.
+    metadata: { kind: "grade" },
   });
 
   // Signed-in grades skip the localStorage claim hop and land on the dashboard immediately.

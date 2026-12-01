@@ -18,7 +18,8 @@ jobs:
       pull-requests: write
       actions: read
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Longer than the 90 x 20s wait loop below, so the loop's own timeout message is reachable.
+    timeout-minutes: 35
     steps:
       - name: Harden runner (audit egress)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0

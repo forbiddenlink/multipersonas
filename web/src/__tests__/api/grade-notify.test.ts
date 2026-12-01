@@ -63,7 +63,7 @@ describe("/api/grade/notify", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ outcome: "sent" });
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(sendEmail).mock.calls[0]![0].subject).toBe("We could not finish grading example.com");
+    expect(vi.mocked(sendEmail).mock.calls[0]![0].subject).toBe("We could not finish your accessibility grade");
   });
 
   it("reports skipped when nobody asked for an email", async () => {

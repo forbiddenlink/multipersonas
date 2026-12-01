@@ -54,7 +54,8 @@ describe("sendGradeEmail", () => {
     const message = vi.mocked(deps.send).mock.calls[0]![0];
     expect(message.to).toBe(ADDRESS);
     expect(message.text).toContain(`https://personaudit.com/grade/${TOKEN}`);
-    expect(message.subject).toContain("scored B");
+    expect(message.subject).toBe("Your accessibility grade is ready");
+    expect(message.subject).not.toContain("example.com");
     expect(message.idempotencyKey).toBe(`grade-email-${TOKEN}`);
     expect(state.email).toBeNull();
     expect(state.finished).toEqual([true]);
@@ -106,7 +107,7 @@ describe("sendGradeEmail", () => {
     const { deps } = fakeStore();
     vi.mocked(deps.getScan).mockResolvedValueOnce({ entryUrl: "https://example.com/", letter: null, terminal: true });
     await sendGradeEmail(deps, TOKEN);
-    expect(vi.mocked(deps.send).mock.calls[0]![0].subject).toBe("We could not finish grading example.com");
+    expect(vi.mocked(deps.send).mock.calls[0]![0].subject).toBe("We could not finish your accessibility grade");
   });
 
   it("releases the claim and sends nothing if the grade vanished", async () => {

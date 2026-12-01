@@ -81,11 +81,23 @@ jobs:
         id: npm-version
         run: |
           version="$(node -p "require('./package.json').version")"
-          if npm view "personaudit@${version}" version >/dev/null 2>&1; then
+          # A release tag must name the version it ships, or a v0.4.0 release could publish 0.3.9.
+          # Action-only re-tags (package.json unchanged) still pass: the version then exists below.
+          if [ "${{ github.event_name }}" = "release" ] && [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            if ! npm view "personaudit@${version}" version >/dev/null 2>&1; then
+              echo "::error::Release tag ${GITHUB_REF_NAME} does not match package.json version ${version}."
+              exit 1
+            fi
+          fi
+          if out="$(npm view "personaudit@${version}" version 2>&1)"; then
             echo "::notice::personaudit@${version} is already on npm; skipping publish."
             echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
+          elif printf '%s' "$out" | grep -q "E404"; then
             echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            # A network or registry error is not "not published"; fail instead of guessing.
+            echo "::error::npm view failed: ${out}"
+            exit 1
           fi
 
       - name: Publish with provenance (trusted publishing)
