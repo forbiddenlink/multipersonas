@@ -23,6 +23,8 @@ interface FocusProbe {
   onTarget: boolean;
   /** Stable description of the deepest focused element, "" when nothing is focused. */
   focused: string;
+  /** Focus is inside a frame whose document we cannot read (cross-origin). */
+  opaqueFrame: boolean;
 }
 
 /**
@@ -32,21 +34,38 @@ interface FocusProbe {
 async function probe(target: Locator): Promise<FocusProbe> {
   return target.evaluate((element) => {
     const root = element.getRootNode() as Document | ShadowRoot;
-    let active: Element | null = document.activeElement;
-    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-    const describe = (node: Element | null): string => {
-      if (!node || node === document.body || node === document.documentElement) return "";
+    // Everything is inline on purpose: tsx (`pnpm dev`) wraps named inner functions
+    // in a module-scoped `__name` helper that does not exist in the browser (#273).
+    // Each segment describes the focused element within one document; focus inside a
+    // same-origin iframe extends the path, so moving between the frame's controls
+    // reads as movement, not as focus stuck on the iframe (#274).
+    const segments: string[] = [];
+    let doc: Document | null = document;
+    let opaqueFrame = false;
+    while (doc) {
+      let active: Element | null = doc.activeElement;
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      if (!active || active === doc.body || active === doc.documentElement) break;
       const parts: string[] = [];
-      let current: Element | null = node;
-      while (current && current !== document.documentElement) {
+      let current: Element | null = active;
+      while (current && current !== doc.documentElement) {
         const parent: Element | null = current.parentElement;
         const index = parent ? Array.prototype.indexOf.call(parent.children, current) : 0;
         parts.unshift(`${current.tagName}:${index}`);
         current = parent ?? ((current.getRootNode() as ShadowRoot).host ?? null);
       }
-      return parts.join("/");
-    };
-    return { onTarget: root.activeElement === element, focused: describe(active) };
+      segments.push(parts.join("/"));
+      if (active.tagName !== "IFRAME" && active.tagName !== "FRAME") break;
+      let inner: Document | null = null;
+      try {
+        inner = (active as HTMLIFrameElement).contentDocument;
+      } catch {
+        inner = null;
+      }
+      if (!inner) opaqueFrame = true;
+      doc = inner;
+    }
+    return { onTarget: root.activeElement === element, focused: segments.join(">"), opaqueFrame };
   }, undefined, { timeout: 1_000 });
 }
 
@@ -75,7 +94,15 @@ export async function reachByKeyboard(page: Page, target: Locator): Promise<Keyb
     await page.keyboard.press("Tab");
     const now = await probe(target);
     if (now.onTarget) return { kind: "reached", presses };
-    unchanged = now.focused !== "" && now.focused === previous ? unchanged + 1 : 0;
+    if (now.opaqueFrame) {
+      // Tab is moving inside a cross-origin frame we cannot see into. That is not
+      // evidence of a trap and not a lap marker; keep searching within the budget,
+      // which ends as inconclusive if the frame never hands focus back (#274).
+      unchanged = 0;
+      previous = now.focused;
+      continue;
+    }
+    unchanged =now.focused !== "" && now.focused === previous ? unchanged + 1 : 0;
     previous = now.focused;
     if (unchanged >= STUCK_AFTER) return { kind: "focus-stuck", presses };
     if (now.focused === "") {

@@ -4,6 +4,11 @@ import { executeAction } from "./engine.js";
 import { createServer, type Server } from "node:http";
 import { verifyTaskText } from "../tasks/verify.js";
 import { applyNetworkConditions } from "./network-conditions.js";
+import { reachByKeyboard } from "./keyboard.js";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Opt-in locally; CI installs Chromium and runs this suite explicitly.
 describe.runIf(process.env.MP_BROWSER_TESTS === "1")("enforced keyboard conditions", () => {
@@ -195,4 +200,42 @@ describe.runIf(process.env.MP_BROWSER_TESTS === "1")("contextual task evidence i
       if (scenario === "wrong destination") expect(evidence.checks?.url).toBe("mismatched");
     } finally { await context.close(); }
   });
+});
+
+describe.runIf(process.env.MP_BROWSER_TESTS === "1")("keyboard reach probe", () => {
+  let browser: Browser;
+  beforeAll(async () => { browser = await chromium.launch({ headless: true }); });
+  afterAll(async () => { await browser?.close(); });
+
+  it("moves through controls inside a same-origin iframe instead of calling focus stuck (#274)", async () => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.setContent(`<button>Before</button>
+        <iframe srcdoc="<button>1</button><button>2</button><button>3</button><button>4</button>"></iframe>
+        <button id="target">After</button>`);
+      await page.frameLocator("iframe").getByRole("button", { name: "4" }).waitFor();
+      const reach = await reachByKeyboard(page, page.locator("#target"));
+      expect(reach.kind).toBe("reached");
+    } finally { await context.close(); }
+  });
+
+  it("runs under the tsx dev runner without module-scoped helpers (#273)", () => {
+    // Inside the repo so the script resolves this repo's playwright install.
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    const dir = mkdtempSync(join(root, "node_modules", ".kb-tsx-"));
+    try {
+      const script = join(dir, "probe.mts");
+      writeFileSync(script, `import { chromium } from "playwright";
+import { reachByKeyboard } from ${JSON.stringify(fileURLToPath(new URL("./keyboard.ts", import.meta.url)))};
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage();
+await page.setContent('<a href="#a">a</a><button id="t">go</button>');
+console.log(JSON.stringify(await reachByKeyboard(page, page.locator("#t"))));
+await browser.close();
+`);
+      const out = execFileSync(join(root, "node_modules", ".bin", "tsx"), [script], { encoding: "utf8", cwd: root });
+      expect(JSON.parse(out.trim().split("\n").pop() ?? "{}")).toEqual({ kind: "reached", presses: 2 });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 30_000);
 });
