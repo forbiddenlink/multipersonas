@@ -33,9 +33,9 @@ function escapeHtml(value: string): string {
 export function buildGradeEmail(input: GradeEmailInput): GradeEmailBody {
   const { host, letter, permalink } = input;
   const done = letter !== null;
-  const subject = done
-    ? `${host} scored ${letter} on accessibility`
-    : `We could not finish grading ${host}`;
+  // The host is chosen by whoever ran the grade, so it stays out of the subject line, where a
+  // lookalike domain would read as a message about that brand from our domain (SEC-102).
+  const subject = done ? "Your accessibility grade is ready" : "We could not finish your accessibility grade";
   const lead = done
     ? `The free accessibility grade for ${host} is ready. It scored ${letter}.`
     : `The free accessibility grade for ${host} did not finish, so there is no grade to show. The result page says what went wrong and lets you try again.`;

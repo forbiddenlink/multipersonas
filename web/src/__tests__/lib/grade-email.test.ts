@@ -63,7 +63,7 @@ describe("buildGradeEmail", () => {
 
   it("names the letter once in the subject, links the result once, and has one call to action", () => {
     const mail = buildGradeEmail({ host: "example.com", letter: "B", permalink });
-    expect(mail.subject).toBe("example.com scored B on accessibility");
+    expect(mail.subject).toBe("Your accessibility grade is ready");
     expect(mail.text.split(permalink)).toHaveLength(2);
     expect(mail.html.match(/<a /g)).toHaveLength(1);
     expect(mail.text).toContain("It scored B");
@@ -71,7 +71,7 @@ describe("buildGradeEmail", () => {
 
   it("explains a failed grade without inventing a letter", () => {
     const mail = buildGradeEmail({ host: "example.com", letter: null, permalink });
-    expect(mail.subject).toBe("We could not finish grading example.com");
+    expect(mail.subject).toBe("We could not finish your accessibility grade");
     expect(mail.text).not.toMatch(/scored/);
     expect(mail.text).toContain(permalink);
   });
