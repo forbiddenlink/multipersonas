@@ -224,7 +224,7 @@ export function SignupForm({ githubEnabled }: { githubEnabled: boolean }) {
           <div className="mt-6 flex flex-col gap-4">
           {formError && <AuthFormError id="form-error" message={formError} />}
 
-          <form onSubmit={handleSignup} aria-describedby={formError ? "form-error" : undefined} className="flex flex-col gap-4">
+          <form onSubmit={handleSignup} noValidate aria-describedby={formError ? "form-error" : undefined} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="email" className="label-mono">Email</Label>
               <Input
