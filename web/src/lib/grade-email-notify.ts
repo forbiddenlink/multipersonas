@@ -5,7 +5,7 @@ import { buildGradeEmail } from "@/lib/grade-email-template";
 import {
   GRADE_EMAIL_LIMITS,
   canonicalMailbox,
-  cappedDomain,
+  aliasBase,
   type GradeEmailCaptureStatus,
 } from "@/lib/grade-email";
 import type { OutgoingEmail } from "@/lib/email";
@@ -41,9 +41,10 @@ export function isMissingMigration(error: { code?: string; message: string } | n
 }
 
 /** Hash of the canonical mailbox for the per-recipient cap: aliases share a bucket and rate_limits never stores the address. */
-export function domainKey(email: string): string | null {
-  const domain = cappedDomain(email);
-  return domain ? `gradeemail:domain:${createHash("sha256").update(domain).digest("hex")}` : null;
+/** Second recipient quota key that groups "+tag" variants off the alias providers (SEC-101). */
+export function aliasBaseKey(email: string): string | null {
+  const base = aliasBase(email);
+  return base ? `gradeemail:base:${createHash("sha256").update(base).digest("hex")}` : null;
 }
 
 export function recipientKey(email: string): string {
@@ -69,8 +70,9 @@ export async function captureGradeEmail(
       p_to_key: recipientKey(input.email),
       p_to_max: GRADE_EMAIL_LIMITS.perRecipient.max,
       p_window_seconds: GRADE_EMAIL_LIMITS.perCaller.windowSeconds,
-      p_domain_key: domainKey(input.email),
-      p_domain_max: GRADE_EMAIL_LIMITS.perDomain.max,
+      // The SQL parameter is named p_domain_key, but it is an optional extra cap key and carries the alias-base key.
+      p_domain_key: aliasBaseKey(input.email),
+      p_domain_max: GRADE_EMAIL_LIMITS.perAliasBase.max,
     });
     if (error) {
       if (!isMissingMigration(error)) {

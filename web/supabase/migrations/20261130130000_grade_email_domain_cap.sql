@@ -1,7 +1,7 @@
 -- SEC-101: the per-recipient cap keys on a canonical mailbox, and "+tag" aliases are folded
 -- only on providers known to treat them as aliases. On any other domain victim+a@corp.com and
 -- victim+b@corp.com are separate buckets, so one inbox could receive unbounded grade emails.
--- Adds an optional per-domain cap, consumed in the same transaction as the other two. The new
+-- Adds an optional extra cap key (the app passes the "+tag"-stripped mailbox), consumed in the same transaction as the other two. The new
 -- parameters default to null (cap skipped), so the currently deployed app keeps working until
 -- it starts passing them. Body is otherwise identical to 20261016090000.
 drop function if exists public.request_grade_email(uuid, text, text, int, text, int, int);

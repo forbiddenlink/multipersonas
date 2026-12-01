@@ -13,8 +13,9 @@ export const GRADE_EMAIL_LIMITS = {
   perCaller: { max: 5, windowSeconds: 24 * 60 * 60 },
   perRecipient: { max: 3, windowSeconds: 24 * 60 * 60 },
   // Off the alias providers, "+tag" addresses are separate recipient buckets, so one inbox
-  // could be reached through endless aliases. This bounds a whole domain instead (SEC-101).
-  perDomain: { max: 20, windowSeconds: 24 * 60 * 60 },
+  // could be reached through endless aliases. This second cap groups every "+tag" variant of
+  // one local part (SEC-101). Never a whole-domain cap: that would let a stranger block a company.
+  perAliasBase: { max: 3, windowSeconds: 24 * 60 * 60 },
 } as const;
 
 const LOCAL_CHARS = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
@@ -66,13 +67,18 @@ const PLUS_ALIAS_DOMAINS = new Set([
  * still what mail is sent to.
  */
 /**
- * The domain to cap, or null when the per-recipient cap already covers it: on the alias
- * providers every "+tag" folds into one mailbox, and a shared cap there would let one
- * stranger block grade emails for everyone on Gmail.
+ * "local@domain" with any "+tag" removed, for an address off the alias providers that has
+ * one; otherwise null, because canonicalMailbox already covers it. Used only as a second quota
+ * identity. Where "+" is a literal character this can group two real mailboxes, but either one
+ * could already be capped by sending to it directly, so it adds no new way to block anyone.
  */
-export function cappedDomain(email: string): string | null {
-  const domain = email.slice(email.lastIndexOf("@") + 1);
-  return PLUS_ALIAS_DOMAINS.has(domain) || domain === "googlemail.com" ? null : domain;
+export function aliasBase(email: string): string | null {
+  const at = email.lastIndexOf("@");
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const plus = local.indexOf("+");
+  if (plus <= 0 || PLUS_ALIAS_DOMAINS.has(domain) || domain === "googlemail.com") return null;
+  return `${local.slice(0, plus)}@${domain}`;
 }
 
 export function canonicalMailbox(email: string): string {

@@ -190,22 +190,28 @@ describe("captureGradeEmail", () => {
     expect(String(args.p_to_key)).not.toContain("visitor");
   });
 
-  it("caps a non-alias domain as a whole, so +tag aliases cannot dodge the recipient cap (SEC-101)", async () => {
-    const keys: string[] = [];
-    for (const email of ["victim+a@corp.example", "victim+b@corp.example"]) {
-      const db = rpcOk("saved");
-      await captureGradeEmail(db, { token: TOKEN, email, ip: "ip" });
-      const [, args] = db.rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
-      expect(args.p_domain_max).toBe(20);
-      expect(String(args.p_domain_key)).toMatch(/^gradeemail:domain:[0-9a-f]{64}$/);
-      expect(String(args.p_domain_key)).not.toContain("corp");
-      keys.push(String(args.p_domain_key));
-    }
-    expect(keys[0]).toBe(keys[1]);
+  const extraKey = async (email: string): Promise<Record<string, unknown>> => {
+    const db = rpcOk("saved");
+    await captureGradeEmail(db, { token: TOKEN, email, ip: "ip" });
+    return (db.rpc.mock.calls[0] as unknown as [string, Record<string, unknown>])[1];
+  };
+
+  it("groups +tag variants off the alias providers under one extra cap (SEC-101)", async () => {
+    const a = await extraKey("victim+a@corp.example");
+    const b = await extraKey("victim+b@corp.example");
+    expect(a.p_domain_max).toBe(3);
+    expect(String(a.p_domain_key)).toMatch(/^gradeemail:base:[0-9a-f]{64}$/);
+    expect(String(a.p_domain_key)).not.toContain("victim");
+    expect(a.p_domain_key).toBe(b.p_domain_key);
   });
 
-  it("does not domain-cap the alias providers, where one stranger could block everyone", async () => {
-    for (const email of ["someone+x@gmail.com", "someone@googlemail.com", "a@outlook.com"]) {
+  it("never groups different people on one domain, so nobody can block a company", async () => {
+    expect((await extraKey("alice+x@corp.example")).p_domain_key).not.toBe((await extraKey("bob+x@corp.example")).p_domain_key);
+    expect((await extraKey("alice@corp.example")).p_domain_key).toBeNull();
+  });
+
+  it("adds no extra cap on the alias providers, which the recipient cap already folds", async () => {
+    for (const email of ["someone+x@gmail.com", "someone@googlemail.com", "a+b@outlook.com"]) {
       const db = rpcOk("saved");
       await captureGradeEmail(db, { token: TOKEN, email, ip: "ip" });
       const [, args] = db.rpc.mock.calls[0] as unknown as [string, Record<string, unknown>];
