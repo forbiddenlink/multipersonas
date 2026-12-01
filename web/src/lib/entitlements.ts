@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
 import { planAfterGrace } from "@/lib/plans";
+import * as Sentry from "@sentry/nextjs";
 
 export type Plan = "free" | "pro" | "team";
 
@@ -55,7 +56,10 @@ export async function readProfileWithEffectivePlan<Row extends { plan: string }>
 }
 
 async function readStoredPlan(supabase: SupabaseClient<Database>, userId: string): Promise<string> {
-  const { data } = await readProfileWithEffectivePlan<{ plan: string }>(supabase, userId, "plan");
+  const { data, error } = await readProfileWithEffectivePlan<{ plan: string }>(supabase, userId, "plan");
+  if (error) {
+    Sentry.captureException(new Error(`profile plan read failed (${error.code ?? "unknown"})`), { tags: { route: "entitlements", stage: "plan-read" } });
+  }
   return data?.plan ?? "free";
 }
 

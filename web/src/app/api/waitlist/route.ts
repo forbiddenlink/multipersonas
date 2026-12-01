@@ -5,6 +5,7 @@ import { consumeRateLimit } from "@/lib/rate-limit";
 import { getClientIP, rateLimitIP } from "@/lib/client-ip";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { isAttributionValue } from "@/lib/waitlist-note";
+import * as Sentry from "@sentry/nextjs";
 
 // Demand-test capture for the /for-agencies landing page. Writes go through this
 // checked endpoint; direct client inserts cannot bypass its bot and rate gates.
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
     console.error("waitlist insert failed:", error);
+    Sentry.captureException(new Error(`waitlist insert failed (${error.code ?? "unknown"})`), { tags: { route: "waitlist", stage: "insert" } });
     return NextResponse.json(
       { error: "Could not join the waitlist. Please try again." },
       { status: 500 },

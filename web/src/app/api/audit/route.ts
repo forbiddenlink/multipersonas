@@ -211,6 +211,7 @@ export async function POST(request: Request) {
           { status: 409 },
         );
       }
+      Sentry.captureException(error, { tags: { route: "audit", stage: "create-project" } });
     }
     if (!createdProjectId) {
       await releaseSpend(chosenIds.length, rateLimitKey);

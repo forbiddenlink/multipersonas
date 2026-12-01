@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock the service-only write boundary. `insert` is reassigned per-test via `mockInsert`.
+const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureException }));
 const mockInsert = vi.fn().mockResolvedValue({ error: null });
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -125,6 +127,7 @@ describe("POST /api/waitlist", () => {
     mockInsert.mockResolvedValue({ error: { code: "XX000", message: "connection reset" } });
     const res = await POST(makeRequest({ email: "a@example.com" }));
     expect(res.status).toBe(500);
+    expect(captureException).toHaveBeenCalledWith(expect.any(Error), { tags: { route: "waitlist", stage: "insert" } });
     const data = await res.json();
     expect(data.error).toBe("Could not join the waitlist. Please try again.");
     expect(JSON.stringify(data)).not.toContain("connection reset");

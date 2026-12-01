@@ -7,6 +7,7 @@ import {
   badgeGradeColor,
 } from "@/lib/grade-badge";
 import type { GradeReport } from "@engine/grader/score";
+import * as Sentry from "@sentry/nextjs";
 
 // Returns a lightweight, high-contrast SVG badge for GitHub READMEs, docs, and footers.
 export async function GET(
@@ -20,6 +21,7 @@ export async function GET(
   } catch (error) {
     // A read failure must not break README embeds: serve a neutral, uncached badge.
     console.error("grade badge read failed", error);
+    Sentry.captureException(error, { tags: { route: "grade-badge", stage: "read" } });
     return new Response(renderSvg("accessibility", "unknown", PALETTE.muted, PALETTE.ink), {
       headers: {
         "Content-Type": "image/svg+xml",

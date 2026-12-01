@@ -148,6 +148,9 @@ export async function POST(request: Request): Promise<Response> {
   const stripe = stripeClient();
   const signature = request.headers.get("stripe-signature");
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (stripe && !secret) {
+    Sentry.captureMessage("STRIPE_WEBHOOK_SECRET is not set", { level: "error", tags: { route: "stripe-webhook", stage: "missing-secret" } });
+  }
   if (!stripe || !signature || !secret) return new Response("Webhook unavailable", { status: 400 });
 
   let event: Stripe.Event;

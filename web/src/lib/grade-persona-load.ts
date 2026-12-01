@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseGradePersona, type GradePersonaView } from "@/lib/grade-persona";
+import * as Sentry from "@sentry/nextjs";
 
 const SIGNED_URL_TTL_SECONDS = 60 * 30;
 
@@ -24,6 +25,7 @@ export async function getGradePersona(jobId: string | null): Promise<LoadedGrade
       .select("persona:result->persona")
       .eq("id", jobId)
       .maybeSingle();
+    if (error) Sentry.captureException(error, { tags: { route: "grade-persona-load", stage: "read" } });
     if (error || !data) return null;
     const view = parseGradePersona(data.persona);
     if (!view) return null;
@@ -36,7 +38,8 @@ export async function getGradePersona(jobId: string | null): Promise<LoadedGrade
       screenshotUrl = signed?.signedUrl ?? null;
     }
     return { view, screenshotUrl };
-  } catch {
+  } catch (error) {
+    Sentry.captureException(error, { tags: { route: "grade-persona-load", stage: "load" } });
     return null;
   }
 }
