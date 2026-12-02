@@ -8,6 +8,7 @@ import { buildConformance, type ConformanceSummary } from "./conformance";
 import { WCAG22_AA_CATALOG } from "./wcag-catalog";
 import { SEVERITIES, severityRank as domainSeverityRank, type Severity } from "@engine/domain/vocab";
 import { getExactPlan, planAllowsReportBranding } from "@/lib/entitlements";
+import { isUuid } from "@/lib/uuid";
 
 export type { Severity };
 
@@ -413,6 +414,9 @@ export async function loadReportRows<T>(
  * Optionally joins project name + the caller's agency_name for white-label headers.
  */
 export async function buildReport(supabase: SB, id: string): Promise<ReportData | null> {
+  // A malformed id can never match a run; Postgres would throw on the uuid cast and the
+  // report page would 500 instead of 404.
+  if (!isUuid(id)) return null;
   // The run+findings chain and the caller's user+profile chain don't depend on each
   // other — run concurrently instead of four sequential round-trips.
   const [runAndFindings, agencyName] = await Promise.all([

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, TablesInsert, TablesUpdate } from "@/lib/supabase/types";
 import { removeProjectReplayFiles } from "@/lib/replay-files";
 import { toProjectLimitError } from "@/lib/project-limit";
+import { isUuid } from "@/lib/uuid";
 
 type SB = SupabaseClient<Database>;
 
@@ -42,7 +43,6 @@ export async function listProjects(supabase: SB): Promise<ProjectListItem[]> {
 const NO_ROWS_CODE = "PGRST116";
 /** Postgres code for an invalid input syntax, e.g. a non-uuid string cast to uuid. */
 const INVALID_TEXT_CODE = "22P02";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Fetch a single project by id. Returns null if missing or not owned (RLS).
@@ -51,7 +51,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function getProject(supabase: SB, id: string): Promise<Project | null> {
   // A malformed id can never match a row; Postgres would throw on the uuid cast and
   // surface as the generic error boundary instead of a 404.
-  if (!UUID_RE.test(id)) return null;
+  if (!isUuid(id)) return null;
   const { data, error } = await supabase
     .from("projects")
     .select(DETAIL_COLUMNS)
