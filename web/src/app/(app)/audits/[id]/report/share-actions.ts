@@ -4,15 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { defaultShareExpiry, generateShareToken, shareState } from "@/lib/share-token";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid } from "@/lib/uuid";
 
 function reportPath(runId: string): string {
   return `/audits/${runId}/report`;
 }
 
 async function requireOwnerClient(runId: string) {
-  if (!UUID_RE.test(runId)) redirect("/dashboard");
+  if (!isUuid(runId)) redirect("/dashboard");
   const supabase = await createClient();
   const {
     data: { user },

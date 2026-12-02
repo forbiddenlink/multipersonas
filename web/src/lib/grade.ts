@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
+import { isUuid } from "@/lib/uuid";
 import { withCurrentSeverityCap, type GradeReport } from "@engine/grader/score";
 
 export type ClaimedGrade = {
@@ -44,10 +45,8 @@ export function gradeStatusFromJob({
 // anon key), so reads go through the service-role client scoped to the exact token — the
 // same capability-URL pattern as the audit_jobs poll. The token is an unguessable UUID;
 // possession of it is the authorization. Returns null when the service key is unset.
-const TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function isGradeToken(token: unknown): token is string {
-  return typeof token === "string" && TOKEN_RE.test(token);
+  return isUuid(token);
 }
 
 export async function getGraderScan(token: string) {
