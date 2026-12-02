@@ -8,7 +8,7 @@ it("preserves commas within a URL while splitting stored state lists", () => {
 });
 
 const run = {
-  id: "run-1",
+  id: "00000000-0000-4000-8000-000000000001",
   url: "https://client.example",
   created_at: "2026-07-28T12:00:00Z",
   persona_ids: ["elderly-user", "power-user-developer"],
@@ -76,7 +76,7 @@ describe("assembleReport", () => {
   it("carries run metadata for the report header", () => {
     const report = assembleReport(run, []);
     expect(report).toMatchObject({
-      runId: "run-1",
+      runId: "00000000-0000-4000-8000-000000000001",
       url: "https://client.example",
       auditDate: "2026-07-28T12:00:00Z",
       personaIds: ["elderly-user", "power-user-developer"],
