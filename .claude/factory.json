@@ -1,0 +1,13 @@
+{
+  "testCmd": "pnpm test",
+  "typeCmd": "pnpm exec tsc --noEmit",
+  "lintCmd": "pnpm lint",
+  "humanPaths": [
+    "^src/grader/",
+    "^src/agent/defect-key\\.ts$",
+    "^src/security/",
+    "^action\\.yml$",
+    "^worker/"
+  ],
+  "openPr": true
+}
