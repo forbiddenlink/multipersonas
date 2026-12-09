@@ -263,7 +263,7 @@ Requirements:
 - At least one persona on a slow connection.
 - At least one persona with low patience.
 - Realistic names, ages, backgrounds, and goals specific to this product.
-- Set maxSteps between 10-30 based on patience level.
+- Set maxSteps between 10-25 based on patience level.
 - Viewports: desktop 1440x900, mobile 375x812 or 390x844.
 
 DO NOT give any persona a disability, impairment, or assistive-technology need.
