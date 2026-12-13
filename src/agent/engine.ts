@@ -96,6 +96,23 @@ export interface GuardOptions {
    * controls (no readable text label). Neutral 0.5 is a no-op.
    */
   techLiteracy?: number;
+  /**
+   * Observer for each model call. Read-only telemetry for the eval harness
+   * (experiments/eval-walks); it cannot change the run. Unset in production.
+   */
+  onModelStep?: (info: ModelStepInfo) => void;
+}
+
+/** What the engine saw from one generateText call. See GuardOptions.onModelStep. */
+export interface ModelStepInfo {
+  step: number;
+  modelId: string;
+  finishReason: string | undefined;
+  toolCallNames: string[];
+  inputTokens: number | undefined;
+  outputTokens: number | undefined;
+  /** Provider warnings, e.g. "toolChoice 'required' is not supported ... Using 'auto' instead". */
+  warnings: string[];
 }
 
 // --- Types ---
@@ -935,13 +952,24 @@ export async function runPersonaAgent(
       // history — isStuck() already guards repetition from the full step log.
       const windowed = trimToWindow(messages, HISTORY_WINDOW);
 
+      const modelId = resolveModel();
       const result = await generateText({
-        model: anthropic(resolveModel()),
+        model: anthropic(modelId),
         system: persona.systemPrompt,
         messages: windowed,
         tools: persona.inputModality === "keyboard" ? keyboardTools : agentTools,
         maxOutputTokens: 1024,
         toolChoice: "required",
+      });
+      guard.onModelStep?.({
+        step,
+        modelId,
+        finishReason: result.finishReason,
+        toolCallNames: (result.toolCalls ?? []).map((c) => c.toolName),
+        inputTokens: result.usage?.inputTokens,
+        outputTokens: result.usage?.outputTokens,
+        warnings: (result.warnings ?? []).map((w) =>
+          "details" in w && typeof w.details === "string" ? w.details : JSON.stringify(w)),
       });
 
       // The model's narration alongside its (forced) tool call: the persona's inner
