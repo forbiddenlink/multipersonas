@@ -1,6 +1,6 @@
 import type { TaskDefinition, TaskEvidence } from "../tasks/definition.js";
 import { verifyTaskText } from "../tasks/verify.js";
-import { generateText, tool, type ModelMessage } from "ai";
+import { generateText, tool, type ModelMessage, type SystemModelMessage } from "ai";
 import { anthropic } from "@ai-sdk/anthropic";
 import { type Browser, type Page } from "playwright";
 import { launchAuditBrowser } from "../security/browser.js";
@@ -112,6 +112,9 @@ export interface ModelStepInfo {
   toolCallNames: string[];
   inputTokens: number | undefined;
   outputTokens: number | undefined;
+  /** Prompt-cache tokens read and written (Anthropic). Undefined when the provider does not report them. */
+  cacheReadTokens?: number | undefined;
+  cacheWriteTokens?: number | undefined;
   /** Provider warnings, e.g. "toolChoice 'required' is not supported ... Using 'auto' instead". */
   warnings: string[];
 }
@@ -224,6 +227,21 @@ export const HISTORY_WINDOW = 12;
  * A conversation must not begin with an assistant message (the model needs a
  * user turn to answer), so if the cut lands on one we drop it too.
  */
+/**
+ * The persona's system prompt, marked as an Anthropic cache breakpoint. Anthropic caches the prefix up to the breakpoint, which is the
+ * tool definitions plus the system prompt: about 3k tokens that every step of
+ * every walk with this persona re-sends unchanged. The sliding window after it
+ * changes each step, so it stays uncached. Cached reads cost a tenth of normal
+ * input; the first write costs 1.25x.
+ */
+export function cachedInstructions(systemPrompt: string): SystemModelMessage {
+  return {
+    role: "system",
+    content: systemPrompt,
+    providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+  };
+}
+
 export function trimToWindow<T extends { role: string }>(
   messages: T[],
   window: number,
@@ -985,7 +1003,7 @@ async function runWalk(
       const modelId = resolveModel();
       const result = await generateText({
         model: anthropic(modelId),
-        system: persona.systemPrompt,
+        instructions: cachedInstructions(persona.systemPrompt),
         messages: windowed,
         tools: persona.inputModality === "keyboard" ? keyboardTools : agentTools,
         maxOutputTokens: 1024,
@@ -998,6 +1016,8 @@ async function runWalk(
         inputTokens: result.usage?.inputTokens,
         outputTokens: result.usage?.outputTokens,
         toolCalls: result.toolCalls?.length ?? 0,
+        cacheReadTokens: result.usage?.inputTokenDetails?.cacheReadTokens,
+        cacheWriteTokens: result.usage?.inputTokenDetails?.cacheWriteTokens,
       });
       guard.onModelStep?.({
         step,
@@ -1006,6 +1026,8 @@ async function runWalk(
         toolCallNames: (result.toolCalls ?? []).map((c) => c.toolName),
         inputTokens: result.usage?.inputTokens,
         outputTokens: result.usage?.outputTokens,
+        cacheReadTokens: result.usage?.inputTokenDetails?.cacheReadTokens,
+        cacheWriteTokens: result.usage?.inputTokenDetails?.cacheWriteTokens,
         warnings: (result.warnings ?? []).map((w) =>
           "details" in w && typeof w.details === "string" ? w.details : JSON.stringify(w)),
       });

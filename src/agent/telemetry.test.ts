@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyActionResult } from "./engine.js";
-import { newWalkTotals, walkTotalsAttributes, withToolSpan, withWalkSpan } from "./telemetry.js";
+import { addModelCall, newWalkTotals, walkTotalsAttributes, withToolSpan, withWalkSpan } from "./telemetry.js";
 import { destructiveActionRefusal } from "../security/action-guard.js";
 import { confirmPauseMessage, unlabeledControlRefusal } from "../personas/traits.js";
 
@@ -44,8 +44,25 @@ describe("walkTotalsAttributes", () => {
     expect(Object.keys(attrs).some((k) => k.startsWith("gen_ai.usage"))).toBe(false);
   });
 
+  it("reports prompt-cache reads and writes so caching shows up per walk", () => {
+    const attrs = walkTotalsAttributes({ ...newWalkTotals(), cacheReadTokens: 6000, cacheWriteTokens: 3000 });
+    expect(attrs).toMatchObject({
+      "personaudit.usage.cache_read_tokens": 6000,
+      "personaudit.usage.cache_write_tokens": 3000,
+    });
+  });
+
   it("calls an unrecorded end an error", () => {
     expect(walkTotalsAttributes(newWalkTotals())["personaudit.end_reason"]).toBe("error");
+  });
+});
+
+describe("addModelCall", () => {
+  it("sums tokens, cache reads and writes, and counts steps with no tool call", () => {
+    const t = newWalkTotals();
+    addModelCall(t, { inputTokens: 4000, outputTokens: 100, toolCalls: 1, cacheReadTokens: undefined, cacheWriteTokens: 3000 });
+    addModelCall(t, { inputTokens: 4200, outputTokens: 50, toolCalls: 0, cacheReadTokens: 3000, cacheWriteTokens: 0 });
+    expect(t).toMatchObject({ modelCalls: 2, inputTokens: 8200, outputTokens: 150, zeroToolCallSteps: 1, cacheReadTokens: 3000, cacheWriteTokens: 3000 });
   });
 });
 
