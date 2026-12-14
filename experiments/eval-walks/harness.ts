@@ -39,6 +39,15 @@ const mk = (id: string, persona: Persona, taskId: (typeof SAVED_TASK_CASES)[numb
 };
 
 /** Fixed case set. Do not edit between model runs you intend to compare. */
+/**
+ * Each case `times` times, with ids suffixed #1..#n so every walk keeps its own
+ * output folder. Six walks per model gives a shape; a p95 needs a few dozen.
+ */
+export function repeatCases(cases: WalkCase[], times: number): WalkCase[] {
+  if (times <= 1) return cases;
+  return Array.from({ length: times }, (_, i) => cases.map((c) => ({ ...c, id: `${c.id}#${i + 1}` }))).flat();
+}
+
 export const WALK_CASES: WalkCase[] = [
   mk("visitor-multi-step", firstTimeVisitor, "multi-step"),
   mk("keyboard-multi-step", keyboardTraversal, "multi-step"),
@@ -69,6 +78,8 @@ export interface CaseMetrics {
   forcedToolChoiceWarnings: number;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
   error?: string;
 }
 
@@ -108,6 +119,8 @@ export interface ModelSummary {
   forcedToolChoiceWarnings: number;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
 }
 
 class BudgetExceeded extends Error {}
@@ -131,6 +144,8 @@ export function summarize(results: CaseMetrics[]): ModelSummary[] {
       forcedToolChoiceWarnings: sum((r) => r.forcedToolChoiceWarnings),
       inputTokens: sum((r) => r.inputTokens),
       outputTokens: sum((r) => r.outputTokens),
+      cacheReadTokens: sum((r) => r.cacheReadTokens),
+      cacheWriteTokens: sum((r) => r.cacheWriteTokens),
     };
   });
 }
@@ -140,17 +155,17 @@ export function formatTable(report: EvalReport): string {
     r.modelId, r.caseId, `${r.modelCalls}/${r.maxSteps}`, r.completed ? "yes" : "no", r.correct ? "ok" : "WRONG",
     r.toolCallsPerStep.toFixed(2), String(r.zeroToolCallSteps),
     Object.entries(r.finishReasons).map(([k, v]) => `${k}:${v}`).join(",") || "-",
-    String(r.forcedToolChoiceWarnings), `${r.inputTokens}/${r.outputTokens}`, r.error ? "ERR" : "",
+    String(r.forcedToolChoiceWarnings), `${r.inputTokens}/${r.outputTokens}`, `${r.cacheReadTokens}/${r.cacheWriteTokens}`, r.error ? "ERR" : "",
   ]);
-  const head = ["model", "case", "calls/max", "done", "verdict", "tools/step", "0-tool", "finishReason", "tc-warn", "tok in/out", ""];
+  const head = ["model", "case", "calls/max", "done", "verdict", "tools/step", "0-tool", "finishReason", "tc-warn", "tok in/out", "cache r/w", ""];
   const table = [head, ...rows];
   const w = head.map((_, i) => Math.max(...table.map((r) => (r[i] ?? "").length)));
   const line = (r: string[]) => r.map((c, i) => c.padEnd(w[i] ?? 0)).join("  ").trimEnd();
-  const sumHead = ["model", "walks", "correct", "done", "mean calls", "mean calls/max", "0-tool", "capped", "length", "tc-warn", "tok in/out"];
+  const sumHead = ["model", "walks", "correct", "done", "mean calls", "mean calls/max", "0-tool", "capped", "length", "tc-warn", "tok in/out", "cache r/w"];
   const sumRows = report.summary.map((s) => [
     s.modelId, String(s.walks), `${s.correct}/${s.walks}`, `${s.completed}/${s.walks}`, s.meanModelCalls.toFixed(1),
     s.meanStepFraction.toFixed(2), String(s.zeroToolCallSteps), String(s.hitStepCap), String(s.lengthFinishes),
-    String(s.forcedToolChoiceWarnings), `${s.inputTokens}/${s.outputTokens}`,
+    String(s.forcedToolChoiceWarnings), `${s.inputTokens}/${s.outputTokens}`, `${s.cacheReadTokens}/${s.cacheWriteTokens}`,
   ]);
   const st = [sumHead, ...sumRows];
   const sw = sumHead.map((_, i) => Math.max(...st.map((r) => (r[i] ?? "").length)));
@@ -214,6 +229,8 @@ export async function runEval(opts: EvalOptions): Promise<EvalReport> {
           forcedToolChoiceWarnings: infos.filter((i) => i.warnings.some((w) => /toolChoice/.test(w))).length,
           inputTokens: infos.reduce((a, i) => a + (i.inputTokens ?? 0), 0),
           outputTokens: infos.reduce((a, i) => a + (i.outputTokens ?? 0), 0),
+          cacheReadTokens: infos.reduce((a, i) => a + (i.cacheReadTokens ?? 0), 0),
+          cacheWriteTokens: infos.reduce((a, i) => a + (i.cacheWriteTokens ?? 0), 0),
           ...(error ? { error } : {}),
         });
       }

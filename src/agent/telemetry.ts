@@ -31,7 +31,7 @@ export type ToolOutcome = "ok" | "failed" | "invalid" | "refused" | "paused";
 /** Per-walk counters, filled in by the engine and written to the walk span when it ends. */
 export interface WalkRecorder {
   readonly conversationId: string;
-  modelCall(info: { inputTokens: number | undefined; outputTokens: number | undefined; toolCalls: number }): void;
+  modelCall(info: ModelCallInfo): void;
   stuckNudge(): void;
   /** A tool call the engine rejected before running it (malformed arguments). */
   rejectedCall(toolName: string, step: number): void;
@@ -45,10 +45,20 @@ export interface WalkRecorder {
   end(reason: WalkEndReason): void;
 }
 
+export interface ModelCallInfo {
+  inputTokens: number | undefined;
+  outputTokens: number | undefined;
+  toolCalls: number;
+  cacheReadTokens?: number | undefined;
+  cacheWriteTokens?: number | undefined;
+}
+
 export interface WalkTotals {
   modelCalls: number;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
   zeroToolCallSteps: number;
   stuckNudges: number;
   rejectedCalls: number;
@@ -56,7 +66,17 @@ export interface WalkTotals {
 }
 
 export function newWalkTotals(): WalkTotals {
-  return { modelCalls: 0, inputTokens: 0, outputTokens: 0, zeroToolCallSteps: 0, stuckNudges: 0, rejectedCalls: 0, endReason: undefined };
+  return { modelCalls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, zeroToolCallSteps: 0, stuckNudges: 0, rejectedCalls: 0, endReason: undefined };
+}
+
+/** Fold one model call into the walk totals. */
+export function addModelCall(t: WalkTotals, info: ModelCallInfo): void {
+  t.modelCalls++;
+  t.inputTokens += info.inputTokens ?? 0;
+  t.outputTokens += info.outputTokens ?? 0;
+  t.cacheReadTokens += info.cacheReadTokens ?? 0;
+  t.cacheWriteTokens += info.cacheWriteTokens ?? 0;
+  if (info.toolCalls === 0) t.zeroToolCallSteps++;
 }
 
 /** Span attributes for a finished walk. Pure, so the arithmetic is unit-tested without a tracer. */
@@ -67,6 +87,10 @@ export function walkTotalsAttributes(t: WalkTotals): Record<string, string | num
     // gen_ai.usage, and repeating it here would double-count in token rollups.
     "personaudit.usage.input_tokens": t.inputTokens,
     "personaudit.usage.output_tokens": t.outputTokens,
+    // Read and write share input_tokens' namespace. A walk with reads near 0
+    // means the cached prefix (system prompt + tools) is not being reused.
+    "personaudit.usage.cache_read_tokens": t.cacheReadTokens,
+    "personaudit.usage.cache_write_tokens": t.cacheWriteTokens,
     "personaudit.zero_tool_call_steps": t.zeroToolCallSteps,
     "personaudit.stuck_nudges": t.stuckNudges,
     "personaudit.rejected_calls": t.rejectedCalls,
@@ -105,12 +129,7 @@ export async function withWalkSpan<T>(
     };
     const rec: WalkRecorder = {
       conversationId,
-      modelCall: ({ inputTokens, outputTokens, toolCalls }) => {
-        totals.modelCalls++;
-        totals.inputTokens += inputTokens ?? 0;
-        totals.outputTokens += outputTokens ?? 0;
-        if (toolCalls === 0) totals.zeroToolCallSteps++;
-      },
+      modelCall: (info) => { addModelCall(totals, info); },
       stuckNudge: () => { totals.stuckNudges++; },
       rejectedCall: (toolName, step) => {
         totals.rejectedCalls++;

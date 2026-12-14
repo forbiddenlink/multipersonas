@@ -25,7 +25,7 @@ vi.mock("../../src/security/url-guard.js", async (original) => ({
   assertUrlAllowed: async (url: string) => new URL(url),
 }));
 
-import { runEval, summarize, formatTable, WALK_CASES } from "./harness.js";
+import { runEval, summarize, formatTable, repeatCases, WALK_CASES } from "./harness.js";
 
 const finish = (outcome = "achieved") => ({ toolName: "finish", toolCallId: "f", input: { outcome, summary: "done" } });
 const usage = { inputTokens: 100, outputTokens: 10 };
@@ -71,6 +71,21 @@ describe("eval-walks harness", () => {
     expect(formatTable(report)).toContain("model-b");
   });
 
+  it("records prompt-cache reads and writes per walk and per model", async () => {
+    let call = 0;
+    generateText.mockImplementation(async () => {
+      call++;
+      const cached = { ...usage, inputTokenDetails: call === 1 ? { cacheReadTokens: 0, cacheWriteTokens: 3000 } : { cacheReadTokens: 3000, cacheWriteTokens: 0 } };
+      return call === 1
+        ? { text: "", toolCalls: [], finishReason: "stop", usage: cached, warnings: [] }
+        : { text: "", toolCalls: [finish()], finishReason: "tool-calls", usage: cached, warnings: [] };
+    });
+    const report = await runEval({ modelIds: ["model-a"], baseUrl: "http://127.0.0.1:3189", outDir: dir, cases: WALK_CASES.slice(0, 1), stepCap: 5 });
+    expect(report.results[0]).toMatchObject({ cacheReadTokens: 3000, cacheWriteTokens: 3000 });
+    expect(report.summary[0]).toMatchObject({ cacheReadTokens: 3000, cacheWriteTokens: 3000 });
+    expect(formatTable(report)).toContain("3000/3000");
+  });
+
   it("flags a walk that burns every step without a tool call as capped and not completed", async () => {
     page.getByText.mockReturnValue({ all: async () => [] });
     generateText.mockResolvedValue({ text: "I will look around", toolCalls: [], finishReason: "stop", usage, warnings: [] });
@@ -93,6 +108,12 @@ describe("eval-walks harness", () => {
     expect(report.results.length).toBe(1);
     expect(report.skipped.length).toBe(WALK_CASES.length - 1);
     expect(report.callsUsed).toBeLessThanOrEqual(15);
+  });
+
+  it("repeats cases with unique ids, and leaves a single pass untouched", () => {
+    const twice = repeatCases(WALK_CASES.slice(0, 2), 2);
+    expect(twice.map((c) => c.id)).toEqual([`${WALK_CASES[0]!.id}#1`, `${WALK_CASES[1]!.id}#1`, `${WALK_CASES[0]!.id}#2`, `${WALK_CASES[1]!.id}#2`]);
+    expect(repeatCases(WALK_CASES, 1)).toBe(WALK_CASES);
   });
 
   it("summarize handles an empty result set", () => {
