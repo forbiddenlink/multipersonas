@@ -66,7 +66,7 @@ describe("agent tracing through Sentry", () => {
     const model = new MockLanguageModelV4({
       modelId: "mock-model",
       doGenerate: {
-        content: [{ type: "tool-call", toolCallId: "c1", toolName: "click", input: JSON.stringify({ selector: "Buy" }) }],
+        content: [{ type: "tool-call", toolCallId: "c1", toolName: "click", input: JSON.stringify({ selector: `Buy ${SECRET_PAGE_TEXT}-output` }) }],
         finishReason: { unified: "tool-calls", raw: "tool_use" },
         usage: {
           inputTokens: { total: 120, noCache: 120, cacheRead: 0, cacheWrite: 0 },
@@ -86,10 +86,13 @@ describe("agent tracing through Sentry", () => {
       });
       rec.modelCall({ inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, toolCalls: result.toolCalls.length });
       await withToolSpan("first-time-visitor", "click", 1, async () => 'Clicked "Buy"', () => "ok");
-      await withToolSpan("first-time-visitor", "click", 2, async () => { throw new Error("locator not found"); }, () => "ok").catch(() => {});
+      await withToolSpan("first-time-visitor", "click", 2, async () => { throw new Error(`locator not found: ${SECRET_PAGE_TEXT}-error`); }, () => "ok").catch(() => {});
       rec.rejectedCall("report_finding", 3);
       rec.end("finished");
     });
+    // A stray error event (an unhandled rejection, a captureException) must not
+    // carry page text out either: tracing setup sends spans only.
+    (await import("@sentry/node")).captureException(new Error(`${SECRET_PAGE_TEXT}-event`));
     await flushTracing();
   });
 
@@ -129,7 +132,8 @@ describe("agent tracing through Sentry", () => {
   });
 
   it("never sends page content", () => {
-    expect(JSON.stringify(envelopes)).not.toContain(SECRET_PAGE_TEXT);
-    expect(JSON.stringify(envelopes)).not.toContain("persona prompt");
+    const sent = JSON.stringify(envelopes);
+    expect(sent).not.toContain(SECRET_PAGE_TEXT); // prompt, model output, tool error, error event
+    expect(sent).not.toContain("persona prompt");
   });
 });

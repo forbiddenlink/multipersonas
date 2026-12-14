@@ -11,7 +11,6 @@
 // install it, and asking for tracing without it prints one warning instead of
 // failing the run.
 
-import { scrubEvent } from "../security/sentry-scrub.js";
 
 type SentryModule = typeof import("@sentry/node");
 
@@ -76,7 +75,9 @@ export async function initTracing(
     // Prompts and model output carry third-party page content. The engine also
     // passes recordInputs/recordOutputs false per call; this is the backstop.
     integrations: [S.vercelAIIntegration({ recordInputs: false, recordOutputs: false })],
-    beforeSend: (event) => scrubEvent(event),
+    // Tracing only. Error events (unhandled rejections, console breadcrumbs)
+    // would carry Playwright messages and finding text, so none are sent.
+    beforeSend: () => null,
   });
 
   // One conversation per persona walk. The walk span (src/agent/telemetry.ts)
