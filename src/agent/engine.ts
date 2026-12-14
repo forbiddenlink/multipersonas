@@ -1079,6 +1079,7 @@ async function runWalk(
           pageUrl: page.url(),
           screenshotPath,
         });
+        rec.recordedCall(toolName, step);
         rec.event("finding_reported", { step, severity: f.severity, category: f.category });
 
         steps.push({
@@ -1116,6 +1117,7 @@ async function runWalk(
         const finish = finishSchema.safeParse(input);
         goalCompleted = finish.success && finish.data.outcome === "achieved";
         rec.end("finished");
+        rec.recordedCall(toolName, step);
         rec.event("finish", { step, achieved: goalCompleted });
 
         const screenshotPath = path.join(

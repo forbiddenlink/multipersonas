@@ -35,6 +35,12 @@ export interface WalkRecorder {
   stuckNudge(): void;
   /** A tool call the engine rejected before running it (malformed arguments). */
   rejectedCall(toolName: string, step: number): void;
+  /**
+   * A valid tool call the engine handles itself with no page action
+   * (report_finding, finish). Without a span these vanish from tool counts:
+   * a walk that reports one finding and stops would show zero tool calls.
+   */
+  recordedCall(toolName: string, step: number): void;
   event(name: string, attributes?: Record<string, string | number | boolean>): void;
   end(reason: WalkEndReason): void;
 }
@@ -90,6 +96,13 @@ export async function withWalkSpan<T>(
     },
   }, async (span: Span) => {
     const totals = newWalkTotals();
+    // A tool call with no work to time: the span marks that it happened and how it went.
+    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid"): void => {
+      const s = tracer.startSpan(`execute_tool ${toolName}`, { attributes: toolSpanAttributes(agent.id, toolName, step) });
+      s.setAttribute("personaudit.tool.outcome", outcome);
+      if (outcome === "invalid") s.setStatus({ code: SpanStatusCode.ERROR, message: outcome });
+      s.end();
+    };
     const rec: WalkRecorder = {
       conversationId,
       modelCall: ({ inputTokens, outputTokens, toolCalls }) => {
@@ -101,11 +114,9 @@ export async function withWalkSpan<T>(
       stuckNudge: () => { totals.stuckNudges++; },
       rejectedCall: (toolName, step) => {
         totals.rejectedCalls++;
-        const s = tracer.startSpan(`execute_tool ${toolName}`, { attributes: toolSpanAttributes(agent.id, toolName, step) });
-        s.setAttribute("personaudit.tool.outcome", "invalid");
-        s.setStatus({ code: SpanStatusCode.ERROR, message: "invalid" });
-        s.end();
+        instantToolSpan(toolName, step, "invalid");
       },
+      recordedCall: (toolName, step) => { instantToolSpan(toolName, step, "ok"); },
       event: (name, attributes) => { span.addEvent(name, attributes); },
       end: (reason) => { totals.endReason ??= reason; },
     };

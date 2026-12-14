@@ -88,6 +88,8 @@ describe("agent tracing through Sentry", () => {
       await withToolSpan("first-time-visitor", "click", 1, async () => 'Clicked "Buy"', () => "ok");
       await withToolSpan("first-time-visitor", "click", 2, async () => { throw new Error(`locator not found: ${SECRET_PAGE_TEXT}-error`); }, () => "ok").catch(() => {});
       rec.rejectedCall("report_finding", 3);
+      rec.recordedCall("report_finding", 4);
+      rec.recordedCall("finish", 5);
       rec.end("finished");
     });
     // A stray error event (an unhandled rejection, a captureException) must not
@@ -106,7 +108,7 @@ describe("agent tracing through Sentry", () => {
     expect(attr(root!, "personaudit.end_reason")).toBe("finished");
 
     const children = spans().filter((s) => s.parent_span_id === root!.span_id);
-    expect(children.map(op).sort()).toEqual(["gen_ai.execute_tool", "gen_ai.execute_tool", "gen_ai.execute_tool", "gen_ai.invoke_agent"]);
+    expect(children.map(op).sort()).toEqual(["gen_ai.execute_tool", "gen_ai.execute_tool", "gen_ai.execute_tool", "gen_ai.execute_tool", "gen_ai.execute_tool", "gen_ai.invoke_agent"]);
     expect(attr(root!, "personaudit.rejected_calls")).toBe(1);
     const call = children.find((s) => op(s) === "gen_ai.invoke_agent")!;
     const model = spans().find((s) => s.parent_span_id === call.span_id);
@@ -118,17 +120,24 @@ describe("agent tracing through Sentry", () => {
     const id = attr(walk()!, "gen_ai.conversation.id");
     expect(typeof id).toBe("string");
     const genAi = spans().filter((s) => String(op(s)).startsWith("gen_ai."));
-    expect(genAi.length).toBe(6);
+    expect(genAi.length).toBe(8);
     for (const s of genAi) expect(attr(s, "gen_ai.conversation.id"), s.name).toBe(id);
   });
 
-  it("marks failed and rejected tool calls as errors and the good one as ok", () => {
+  it("marks failed and rejected tool calls as errors and the good ones as ok", () => {
     const tools = spans().filter((s) => op(s) === "gen_ai.execute_tool");
     expect(tools.map((s) => [attr(s, "personaudit.tool.outcome"), s.status]).sort()).toEqual([
       ["failed", "error"],
       ["invalid", "error"],
       ["ok", "ok"],
+      ["ok", "ok"],
+      ["ok", "ok"],
     ]);
+  });
+
+  it("counts findings and finish as tool calls, not only browser actions", () => {
+    const names = spans().filter((s) => op(s) === "gen_ai.execute_tool").map((s) => s.name).sort();
+    expect(names).toEqual(["execute_tool click", "execute_tool click", "execute_tool finish", "execute_tool report_finding", "execute_tool report_finding"]);
   });
 
   it("never sends page content", () => {
