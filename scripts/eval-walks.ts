@@ -4,13 +4,14 @@
  *   pnpm exec tsx scripts/eval-walks.ts --models claude-sonnet-5,claude-sonnet-5-5
  *
  * Options: --max-calls N (default 150, whole run)  --step-cap N (default 10)
+ *          --repeat N (default 1: run each case N times, for percentiles worth reading)
  *          --out DIR (default /Volumes/LizsDisk/_wt/eval-walks-<timestamp>)
  *
  * Prints only whether the API key is set, never its value.
  */
 import "dotenv/config";
 import { spawn, type ChildProcess } from "node:child_process";
-import { runEval, formatTable } from "../experiments/eval-walks/harness.js";
+import { runEval, formatTable, repeatCases, WALK_CASES } from "../experiments/eval-walks/harness.js";
 import { initTracing, flushTracing } from "../src/telemetry/sentry.js";
 
 function arg(name: string, fallback: string): string {
@@ -46,6 +47,7 @@ async function main(): Promise<void> {
   try {
     const report = await runEval({
       modelIds: models, baseUrl: `http://127.0.0.1:${port}`, outDir,
+      cases: repeatCases(WALK_CASES, Number(arg("repeat", "1"))),
       maxCalls: Number(arg("max-calls", "150")), stepCap: Number(arg("step-cap", "10")),
     });
     console.log(formatTable(report));
