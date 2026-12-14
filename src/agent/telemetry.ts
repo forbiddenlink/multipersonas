@@ -1,0 +1,166 @@
+// Agent tracing for persona walks, written against the vendor-neutral
+// OpenTelemetry API. With no tracer provider registered (the published CLI,
+// the production worker's scan child) every call here is a no-op. A backend
+// that registers one (Sentry, via src/telemetry/sentry.ts) gets:
+//
+//   invoke_agent <persona>            one span per walk, with totals
+//     invoke_agent <persona>          per model call (emitted by the AI SDK)
+//       generate_content <model>      the provider request (AI SDK)
+//     execute_tool <tool>             each browser action the engine runs
+//
+// Attribute names follow the OpenTelemetry gen_ai semantic conventions, which
+// is what Sentry's AI Agents views read. Nothing here records prompts, page
+// content, or tool arguments: the page is attacker-controlled third-party data.
+
+import { randomUUID } from "node:crypto";
+import { SpanStatusCode, trace, type Span } from "@opentelemetry/api";
+
+const tracer = trace.getTracer("personaudit");
+
+/** How a walk ended. "max_steps" is the cooperative-model failure: it never chose to stop. */
+export type WalkEndReason = "finished" | "gave_up" | "max_steps" | "error";
+
+/**
+ * How one executed tool call went. "refused" and "paused" are the engine's
+ * guards working as designed; "failed" (the page action threw) and "invalid"
+ * (the model sent a call the engine rejected) are broken tool calls and mark
+ * the span as an error.
+ */
+export type ToolOutcome = "ok" | "failed" | "invalid" | "refused" | "paused";
+
+/** Per-walk counters, filled in by the engine and written to the walk span when it ends. */
+export interface WalkRecorder {
+  readonly conversationId: string;
+  modelCall(info: { inputTokens: number | undefined; outputTokens: number | undefined; toolCalls: number }): void;
+  stuckNudge(): void;
+  /** A tool call the engine rejected before running it (malformed arguments). */
+  rejectedCall(toolName: string, step: number): void;
+  event(name: string, attributes?: Record<string, string | number | boolean>): void;
+  end(reason: WalkEndReason): void;
+}
+
+export interface WalkTotals {
+  modelCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  zeroToolCallSteps: number;
+  stuckNudges: number;
+  rejectedCalls: number;
+  endReason: WalkEndReason | undefined;
+}
+
+export function newWalkTotals(): WalkTotals {
+  return { modelCalls: 0, inputTokens: 0, outputTokens: 0, zeroToolCallSteps: 0, stuckNudges: 0, rejectedCalls: 0, endReason: undefined };
+}
+
+/** Span attributes for a finished walk. Pure, so the arithmetic is unit-tested without a tracer. */
+export function walkTotalsAttributes(t: WalkTotals): Record<string, string | number> {
+  return {
+    "personaudit.model_calls": t.modelCalls,
+    // Namespaced, not gen_ai.usage.*: the per-call spans below already carry
+    // gen_ai.usage, and repeating it here would double-count in token rollups.
+    "personaudit.usage.input_tokens": t.inputTokens,
+    "personaudit.usage.output_tokens": t.outputTokens,
+    "personaudit.zero_tool_call_steps": t.zeroToolCallSteps,
+    "personaudit.stuck_nudges": t.stuckNudges,
+    "personaudit.rejected_calls": t.rejectedCalls,
+    "personaudit.end_reason": t.endReason ?? "error",
+  };
+}
+
+/**
+ * Run one persona walk inside a gen_ai.invoke_agent span. The span is active
+ * for the whole walk, so the AI SDK's per-call spans and the tool spans nest
+ * under it.
+ */
+export async function withWalkSpan<T>(
+  agent: { id: string; name: string },
+  modelId: string,
+  fn: (rec: WalkRecorder) => Promise<T>,
+): Promise<T> {
+  const conversationId = randomUUID();
+  return tracer.startActiveSpan(`invoke_agent ${agent.id}`, {
+    attributes: {
+      "sentry.op": "gen_ai.invoke_agent",
+      "gen_ai.operation.name": "invoke_agent",
+      "gen_ai.agent.name": agent.id,
+      "gen_ai.request.model": modelId,
+      "gen_ai.conversation.id": conversationId,
+      "personaudit.persona.name": agent.name,
+    },
+  }, async (span: Span) => {
+    const totals = newWalkTotals();
+    const rec: WalkRecorder = {
+      conversationId,
+      modelCall: ({ inputTokens, outputTokens, toolCalls }) => {
+        totals.modelCalls++;
+        totals.inputTokens += inputTokens ?? 0;
+        totals.outputTokens += outputTokens ?? 0;
+        if (toolCalls === 0) totals.zeroToolCallSteps++;
+      },
+      stuckNudge: () => { totals.stuckNudges++; },
+      rejectedCall: (toolName, step) => {
+        totals.rejectedCalls++;
+        const s = tracer.startSpan(`execute_tool ${toolName}`, { attributes: toolSpanAttributes(agent.id, toolName, step) });
+        s.setAttribute("personaudit.tool.outcome", "invalid");
+        s.setStatus({ code: SpanStatusCode.ERROR, message: "invalid" });
+        s.end();
+      },
+      event: (name, attributes) => { span.addEvent(name, attributes); },
+      end: (reason) => { totals.endReason ??= reason; },
+    };
+    try {
+      return await fn(rec);
+    } catch (error) {
+      totals.endReason = "error";
+      span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.name : "error" });
+      throw error;
+    } finally {
+      span.setAttributes(walkTotalsAttributes(totals));
+      span.end();
+    }
+  });
+}
+
+function toolSpanAttributes(agentId: string, toolName: string, step: number): Record<string, string | number> {
+  return {
+    "sentry.op": "gen_ai.execute_tool",
+    "gen_ai.operation.name": "execute_tool",
+    "gen_ai.tool.name": toolName,
+    "gen_ai.agent.name": agentId,
+    "personaudit.step": step,
+  };
+}
+
+/**
+ * Run one browser action inside a gen_ai.execute_tool span. The engine runs
+ * these itself after generateText returns the tool call, so the AI SDK never
+ * sees them; without this span the trace would show the model asking for a
+ * click and nothing about whether the click worked.
+ */
+export async function withToolSpan(
+  agentId: string,
+  toolName: string,
+  step: number,
+  fn: () => Promise<string>,
+  classify: (result: string) => ToolOutcome,
+): Promise<string> {
+  return tracer.startActiveSpan(`execute_tool ${toolName}`, {
+    attributes: toolSpanAttributes(agentId, toolName, step),
+  }, async (span: Span) => {
+    try {
+      const result = await fn();
+      const outcome = classify(result);
+      span.setAttribute("personaudit.tool.outcome", outcome);
+      if (outcome === "invalid") span.setStatus({ code: SpanStatusCode.ERROR, message: outcome });
+      return result;
+    } catch (error) {
+      span.setAttribute("personaudit.tool.outcome", "failed");
+      // Name only: Playwright messages quote page markup.
+      span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.name : "error" });
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+}

@@ -38,6 +38,7 @@ import { formatKnownAxeForPage } from "./known-axe.js";
 import { parseAriaRef, ariaRefLocator } from "./aria-ref.js";
 import { neutralizeFenceTags, fenceUntrusted } from "../security/untrusted.js";
 import { guardedRoute, assertLandedUrlAllowed } from "../security/redirect-guard.js";
+import { withWalkSpan, withToolSpan, type ToolOutcome, type WalkRecorder } from "./telemetry.js";
 import {
   FINDING_CATEGORIES,
   SEVERITIES,
@@ -758,11 +759,38 @@ export function isStuck(
 
 // --- Main agent loop ---
 
+/**
+ * Sort an executeAction result for the tool span. The strings are the engine's
+ * own refusal and rejection messages; telemetry.test.ts pins each one.
+ */
+export function classifyActionResult(result: string): ToolOutcome {
+  if (isConfirmPause(result)) return "paused";
+  if (
+    result === TASK_TEXT_REFUSAL ||
+    isUnlabeledRefusal(result) ||
+    result.includes("performs an irreversible action") ||
+    (result.startsWith("Navigation to ") && result.includes(" was refused")) ||
+    result.startsWith("Direct navigation is disabled")
+  ) return "refused";
+  if (result.startsWith("Unknown action:") || /^(Misread|Wrong click) rejected\./.test(result)) return "invalid";
+  return "ok";
+}
+
 export async function runPersonaAgent(
   url: string,
   persona: Persona,
   outputDir: string,
   guard: GuardOptions = {}
+): Promise<AgentResult> {
+  return withWalkSpan(persona, resolveModel(), (rec) => runWalk(url, persona, outputDir, guard, rec));
+}
+
+async function runWalk(
+  url: string,
+  persona: Persona,
+  outputDir: string,
+  guard: GuardOptions,
+  rec: WalkRecorder,
 ): Promise<AgentResult> {
   const screenshotDir = path.join(outputDir, "screenshots");
   fs.mkdirSync(screenshotDir, { recursive: true });
@@ -936,9 +964,11 @@ export async function runPersonaAgent(
             "Gave up: repeated the same action without progress past this persona's patience.",
         });
         goalCompleted = false;
+        rec.end("gave_up");
         break;
       }
       if (stuck) {
+        rec.stuckNudge();
         userContent +=
           "\n\nYou seem stuck -- you've repeated the same action without progress. Try a different approach.";
       }
@@ -960,6 +990,14 @@ export async function runPersonaAgent(
         tools: persona.inputModality === "keyboard" ? keyboardTools : agentTools,
         maxOutputTokens: 1024,
         toolChoice: "required",
+        // Read only when a tracing subscriber exists (src/telemetry/sentry.ts).
+        // The prompt holds third-party page content, so it never leaves the process.
+        telemetry: { functionId: persona.id, recordInputs: false, recordOutputs: false },
+      });
+      rec.modelCall({
+        inputTokens: result.usage?.inputTokens,
+        outputTokens: result.usage?.outputTokens,
+        toolCalls: result.toolCalls?.length ?? 0,
       });
       guard.onModelStep?.({
         step,
@@ -1010,6 +1048,7 @@ export async function runPersonaAgent(
         // explodes — far from here, after all the expensive work is done.
         const parsed = findingSchema.safeParse(input);
         if (!parsed.success) {
+          rec.rejectedCall(toolName, step);
           messages.push({
             role: "tool",
             content: [
@@ -1040,6 +1079,7 @@ export async function runPersonaAgent(
           pageUrl: page.url(),
           screenshotPath,
         });
+        rec.event("finding_reported", { step, severity: f.severity, category: f.category });
 
         steps.push({
           step,
@@ -1075,6 +1115,8 @@ export async function runPersonaAgent(
         // "achieved" counts as not achieved.
         const finish = finishSchema.safeParse(input);
         goalCompleted = finish.success && finish.data.outcome === "achieved";
+        rec.end("finished");
+        rec.event("finish", { step, achieved: goalCompleted });
 
         const screenshotPath = path.join(
           screenshotDir,
@@ -1103,7 +1145,11 @@ export async function runPersonaAgent(
       );
 
       try {
-        actionResult = await executeAction(page, toolName, input, scope);
+        actionResult = await withToolSpan(
+          persona.id, toolName, step,
+          () => executeAction(page, toolName, input, scope),
+          classifyActionResult,
+        );
         const skipped =
           actionResult === TASK_TEXT_REFUSAL ||
           isConfirmPause(actionResult) ||
@@ -1195,6 +1241,8 @@ export async function runPersonaAgent(
         ],
       });
     }
+    // First call wins: a finish or give-up above already recorded its reason.
+    rec.end("max_steps");
     if (guard.task) {
       taskEvidence = await verifyTaskText(page, guard.task, null, initialTaskTextStatus);
       goalCompleted = taskEvidence.status === "observed";
