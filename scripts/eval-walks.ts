@@ -11,6 +11,7 @@
 import "dotenv/config";
 import { spawn, type ChildProcess } from "node:child_process";
 import { runEval, formatTable } from "../experiments/eval-walks/harness.js";
+import { initTracing, flushTracing } from "../src/telemetry/sentry.js";
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -39,6 +40,8 @@ async function main(): Promise<void> {
   const models = arg("models", "claude-sonnet-5,claude-sonnet-5-5").split(",").map((s) => s.trim()).filter(Boolean);
   const outDir = arg("out", `/Volumes/LizsDisk/_wt/eval-walks-${Date.now()}`);
   const port = 3189;
+  // Opt-in agent tracing (PERSONAUDIT_SENTRY_DSN): one trace per walk.
+  await initTracing();
   const fixture = await startFixture(port);
   try {
     const report = await runEval({
@@ -50,6 +53,7 @@ async function main(): Promise<void> {
   } finally {
     fixture.removeAllListeners("exit");
     fixture.kill();
+    await flushTracing();
   }
 }
 

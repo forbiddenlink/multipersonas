@@ -24,4 +24,8 @@ it the script prints `ANTHROPIC_API_KEY: unset` and exits 2. Output: a table on
 stdout and `eval-walks.json` in `--out`. The harness never changes the
 production model or toolChoice; it sets `PERSONAUDIT_MODEL` for the run only.
 
+Set `PERSONAUDIT_SENTRY_DSN` to also send each walk to Sentry as an agent trace.
+The walk span carries `gen_ai.request.model`, so the two models compare side by
+side in Sentry's AI Agents view, with per-call tokens and failed tool calls.
+
 Read the table with care: 6 walks per model is a smoke test, not a benchmark.

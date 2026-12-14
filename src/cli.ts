@@ -24,6 +24,7 @@ import type { Persona } from "./personas/types.js";
 import { getAllPersonas, saveCustomPersona, deleteCustomPersona, isCustomPersona, personaSource, hasProjectPersonas, PROJECT_DIR } from "./personas/custom.js";
 import { generateSystemPrompt, PERSONA_ID_PATTERN } from "./personas/types.js";
 import { BrowserMissingError } from "./security/browser.js";
+import { initTracing, flushTracing } from "./telemetry/sentry.js";
 import { assertUrlAllowed, BlockedUrlError } from "./security/url-guard.js";
 import { captureSession, resolveSessionFile, sessionIsLive, SessionError } from "./auth/session.js";
 import * as readline from "node:readline/promises";
@@ -633,6 +634,8 @@ program
     // Track spinners per persona
     const spinners = new Map<string, ReturnType<typeof ora>>();
 
+    // Opt-in agent tracing (PERSONAUDIT_SENTRY_DSN). No-op when unset.
+    await initTracing();
     const result = await runMultiPersonaTest({
       url,
       personas,
@@ -682,7 +685,7 @@ program
           }
         }
       },
-    });
+    }).finally(() => flushTracing()); // before any process.exit below drops buffered spans
 
     console.log("");
 

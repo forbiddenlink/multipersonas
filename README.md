@@ -117,6 +117,8 @@ npx personaudit list
 
 `run` reports task success (how many personas achieved their goal), usability observations, and the same axe defects `scan` produces. Personas live in `./mpersonas/` in your repo (the directory name predates the rename), so they are diffable and reviewable. Set the model with `PERSONAUDIT_MODEL` (`MULTIPERSONAS_MODEL` still works as a fallback).
 
+To trace persona walks in Sentry, install `@sentry/node` (11.27 or later) next to Personaudit and set `PERSONAUDIT_SENTRY_DSN`. Each persona becomes one agent conversation: an `invoke_agent` span for the walk, the AI SDK's model-call spans with token usage, and an `execute_tool` span for every browser action, marked as an error when the action failed or the engine rejected the call. Prompts, page content and tool arguments are never sent. Tracing is off when the variable is unset, and `SENTRY_DSN` alone does not turn it on.
+
 Can an AI agent finish your main task? Shopping and booking assistants now browse for people, and readiness checkers only score prerequisites. The `ai-agent-visitor` profile tries the task itself and reports done, or the exact step and control that stopped it. It is told to stop before paying, deleting or sending anything real; on a live site, also pass `--block-destructive-actions` so those clicks are refused outright:
 
 ```bash
