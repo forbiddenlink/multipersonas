@@ -42,8 +42,27 @@ client-facing report.
 - Anthropic Claude for the UX personas (navigation + task-success judgment)
 - CLI (`personaudit`) and web app
 
-## Links
+## Docs
 
-- Website: https://personaudit.com
-- Privacy: https://personaudit.com/privacy
-- Terms: https://personaudit.com/terms
+- [CLI docs](https://personaudit.com/docs): install and run a first scan behind a login
+- [How Personaudit tests](https://personaudit.com/method): what the scan and the personas each prove
+- [Sample report](https://personaudit.com/sample-report): what a finished report looks like
+- [Free accessibility grade](https://personaudit.com/grade): hosted scan of a public URL
+- [Pricing](https://personaudit.com/pricing): free CLI, paid persona runs
+
+## Guides
+
+- [CI accessibility gate](https://personaudit.com/guides/ci-accessibility-gate): fail a build on new defects
+- [WCAG checklist](https://personaudit.com/guides/wcag-checklist)
+- [Common accessibility issues](https://personaudit.com/guides/common-accessibility-issues)
+- [Screen reader testing](https://personaudit.com/guides/screen-reader-testing)
+- [Accessibility deadlines](https://personaudit.com/guides/accessibility-deadlines)
+
+## Optional
+
+- [For agencies](https://personaudit.com/for-agencies): one case file per client site
+- [Compare with other accessibility CI tools](https://personaudit.com/compare)
+- [Changelog](https://personaudit.com/changelog)
+- [Security](https://personaudit.com/security)
+- [Privacy](https://personaudit.com/privacy)
+- [Terms](https://personaudit.com/terms)
