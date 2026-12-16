@@ -37,7 +37,7 @@ function collectTypes(node: unknown, out: Set<string>, depth = 0): void {
 }
 
 export function extractJsonLd(html: string): JsonLdSummary {
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
   const types = new Set<string>();
   let blocks = 0;
   let invalid = 0;
