@@ -14,6 +14,8 @@ import { generatePersonasFromUrl, generatePersonasFromDescription } from "./pers
 import { runMultiPersonaTest, type ProgressEvent } from "./agent/orchestrator.js";
 import { crawl } from "./crawler/crawl.js";
 import { gradeScan } from "./grader/scan.js";
+import { checkAiReadiness } from "./ai-readiness/index.js";
+import { formatReport, exitCodeFor } from "./ai-readiness/format.js";
 import { evaluateGate, baselineFromFindings, type Baseline, type Severity } from "./crawler/gate.js";
 import { evaluateTaskGate, taskBaselineFromResults, taskBaselineSchema, taskStatuses, type TaskBaseline } from "./agent/task-gate.js";
 import { groupAxeByRule, generateScanReport } from "./report/generator.js";
@@ -378,6 +380,54 @@ program
     }
 
     console.log("");
+  });
+
+// --- AI readiness command (deterministic, keyless, no browser) ---
+
+program
+  .command("ai-readiness")
+  .description("Check whether a site is ready for AI crawlers and agents: llms.txt, robots.txt rules, JSON-LD, server-rendered content, sitemap")
+  .argument("<url>", "Site URL to check")
+  .option("--json", "Output the raw JSON report")
+  .option("--allow-private", "Allow localhost / private-network targets. For your own dev server or staging box only.")
+  .option("--fail-on <level>", "Exit non-zero if any item is at this level or worse: warn or fail (default: always exit 0)")
+  .action(async (url: string, options: { json?: boolean; allowPrivate?: boolean; failOn?: string }) => {
+    if (options.failOn && options.failOn !== "warn" && options.failOn !== "fail") {
+      console.error(chalk.red("  --fail-on must be one of: warn, fail"));
+      process.exit(1);
+    }
+    try {
+      await assertUrlAllowed(url, { allowPrivate: options.allowPrivate });
+    } catch (error) {
+      if (error instanceof BlockedUrlError) {
+        console.error("");
+        console.error(chalk.red(`  ${error.message}`));
+        if (/private network/.test(error.message)) {
+          console.error(chalk.dim("  If this is your own app or staging box, re-run with --allow-private"));
+        }
+        console.error("");
+        process.exit(1);
+      }
+      throw error;
+    }
+
+    const report = await checkAiReadiness(url, { urlGuard: { allowPrivate: options.allowPrivate } });
+    const code = exitCodeFor(report, options.failOn as "warn" | "fail" | undefined);
+    if (options.json) {
+      console.log(JSON.stringify(report, null, 2));
+      process.exit(code);
+    }
+
+    console.log("");
+    console.log(chalk.bold(`  Personaudit v${pkg.version}`));
+    console.log(chalk.dim(`  AI readiness: ${url}`));
+    console.log("");
+    for (const line of formatReport(report).split("\n")) {
+      const color = line.startsWith("PASS") ? chalk.green : line.startsWith("WARN") ? chalk.yellow : line.startsWith("FAIL") ? chalk.red : chalk.dim;
+      console.log(`  ${color(line)}`);
+    }
+    console.log("");
+    process.exit(code);
   });
 
 // --- Auth command ---

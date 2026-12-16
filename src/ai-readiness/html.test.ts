@@ -1,0 +1,48 @@
+import { describe, it, expect } from "vitest";
+import { extractJsonLd, extractHead, visibleText } from "./html.js";
+
+describe("extractJsonLd", () => {
+  it("reads @type from a single object, an array, and a @graph", () => {
+    const html = `
+      <script type="application/ld+json">{"@type":"Organization"}</script>
+      <script type='application/ld+json'>[{"@type":["Product","Thing"]}]</script>
+      <script type="application/ld+json">{"@graph":[{"@type":"WebSite"},{"@type":"Person"}]}</script>`;
+    const r = extractJsonLd(html);
+    expect(r.invalid).toBe(0);
+    expect(r.blocks).toBe(3);
+    expect(r.types).toEqual(["Organization", "Product", "Thing", "WebSite", "Person"]);
+  });
+
+  it("counts unparseable blocks and blocks with no @type separately", () => {
+    const html = `<script type="application/ld+json">{oops</script><script type="application/ld+json">{"name":"x"}</script>`;
+    const r = extractJsonLd(html);
+    expect(r).toMatchObject({ blocks: 2, invalid: 1, types: [], untyped: 1 });
+  });
+
+  it("ignores ordinary scripts", () => {
+    expect(extractJsonLd(`<script>var a={"@type":"X"}</script>`).blocks).toBe(0);
+  });
+});
+
+describe("extractHead", () => {
+  it("finds title, description and canonical regardless of attribute order and quotes", () => {
+    const h = extractHead(`<title> Hi &amp; bye </title><meta content='Desc here' name='description'><link href="/x" rel="canonical">`);
+    expect(h).toEqual({ title: "Hi & bye", description: "Desc here", canonical: "/x" });
+  });
+
+  it("returns empty strings for blanks and missing tags", () => {
+    const h = extractHead(`<title> </title><meta name="description" content="">`);
+    expect(h).toEqual({ title: "", description: "", canonical: "" });
+  });
+});
+
+describe("visibleText", () => {
+  it("drops script, style, noscript, comments and tags", () => {
+    const t = visibleText(`<body><script>var x = "lots of words here";</script><style>p{}</style><!-- c --><noscript>enable js</noscript><p>Hello <b>big</b> world</p></body>`);
+    expect(t).toBe("Hello big world");
+  });
+
+  it("returns nothing for an empty JS shell", () => {
+    expect(visibleText(`<html><body><div id="root"></div><script src="/app.js"></script></body></html>`)).toBe("");
+  });
+});
