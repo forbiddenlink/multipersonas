@@ -103,6 +103,22 @@ npx personaudit grade https://example.com
 
 `grade` crawls a public site and returns a letter grade from WCAG A/AA axe-core findings only. Add `--json` for the raw report.
 
+### Check AI readiness
+
+```bash
+npx personaudit ai-readiness https://example.com
+```
+
+`ai-readiness` checks whether a site is set up for AI crawlers and agents. It makes plain HTTP requests only: no browser, no model calls, no API key. Each item is reported as pass, warn or fail, with a one-line reason and a fix hint.
+
+- `llms.txt`: `/llms.txt` returns text with a top-level `# Title` heading and at least one link (the llmstxt.org format). `/llms-full.txt` is noted if present but not scored.
+- AI crawler access: reads `robots.txt` and reports which of GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User, Claude-SearchBot, PerplexityBot, Google-Extended, CCBot and Applebot-Extended are blocked from the homepage. A bot's own User-agent group wins over the `*` group. Blocking is a warn, never a fail, because it may be deliberate.
+- Homepage metadata: valid JSON-LD with an `@type`, a `<title>`, a meta description and a canonical link.
+- Server-rendered content: counts visible words in the raw HTML. Under 50 words is a warn, and under 5 is a fail (an empty JavaScript shell). The word count is a heuristic, not proof that a crawler cannot read the page.
+- Sitemap: a sitemap from the `Sitemap:` lines in `robots.txt`, or `/sitemap.xml`.
+
+Add `--json` for the raw report. The command exits 0 by default; use `--fail-on fail` or `--fail-on warn` to gate CI. Localhost and private-network targets are refused unless you pass `--allow-private`, and every redirect is checked the same way.
+
 ### Run UX personas (optional, needs `ANTHROPIC_API_KEY`)
 
 ```bash
