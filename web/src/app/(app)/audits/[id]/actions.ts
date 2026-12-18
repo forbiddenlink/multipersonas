@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isFindingStatus, resolvedAtForStatus } from "@/lib/finding-workflow";
 import { createClient } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/uuid";
 
 export async function updateFindingWorkflowAction(
   runId: string,
@@ -15,6 +16,9 @@ export async function updateFindingWorkflowAction(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?next=/audits/${runId}`);
+
+  // Both ids reach uuid columns; a non-uuid would throw 22P02 instead of failing cleanly.
+  if (!isUuid(runId) || !isUuid(findingId)) redirect("/dashboard");
 
   const statusRaw = String(formData.get("status") ?? "");
   if (!isFindingStatus(statusRaw)) {

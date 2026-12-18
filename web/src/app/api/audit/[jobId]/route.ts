@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isUuid } from "@/lib/uuid";
 
 /**
  * Poll a queued audit job. Read via the service client (audit_jobs has no client read
@@ -20,6 +21,8 @@ export async function GET(
   { params }: { params: Promise<{ jobId: string }> },
 ) {
   const { jobId } = await params;
+  // Same 404 as a missing job, without sending a non-uuid to the uuid column (22P02).
+  if (!isUuid(jobId)) return NextResponse.json({ error: "Audit not found." }, { status: 404 });
 
   const admin = createAdminClient();
   if (!admin) {

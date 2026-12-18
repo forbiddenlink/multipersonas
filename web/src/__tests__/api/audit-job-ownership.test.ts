@@ -41,6 +41,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 import { GET } from "@/app/api/audit/[jobId]/route";
 
+const JOB_ID = "22222222-2222-4222-8222-222222222222";
+
 describe("audit poll result boundaries", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -50,7 +52,7 @@ describe("audit poll result boundaries", () => {
   it.each([null, "owner"])("does not expose retained grader engine scope for owner %s", async (owner) => {
     single.mockResolvedValue({ data: { kind: "grade", status: "completed", user_id: owner, error: null,
       result: { skipped: ["https://public.example/link?private=synthetic"] } }, error: null });
-    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: "job" }) });
+    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: JOB_ID }) });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "completed", result: null, error: null });
   });
@@ -58,7 +60,7 @@ describe("audit poll result boundaries", () => {
   it.each([null, "owner"])("retains existing audit result access for owner %s", async (owner) => {
     single.mockResolvedValue({ data: { kind: "audit", status: "completed", user_id: owner, error: null,
       result: { findings: [] } }, error: null });
-    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: "job" }) });
+    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: JOB_ID }) });
     expect(response.status).toBe(200);
     expect((await response.json()).result).toEqual({ findings: [] });
   });
@@ -66,7 +68,13 @@ describe("audit poll result boundaries", () => {
   it("still hides an owned job from another user", async () => {
     single.mockResolvedValue({ data: { kind: "audit", status: "completed", user_id: "someone-else", error: null,
       result: { findings: [] } }, error: null });
-    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: "job" }) });
+    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: JOB_ID }) });
     expect(response.status).toBe(404);
+  });
+
+  it("returns 404 for a non-uuid job id without querying the database", async () => {
+    const response = await GET(new Request("https://personaudit.com/api/audit/job"), { params: Promise.resolve({ jobId: "not-a-uuid" }) });
+    expect(response.status).toBe(404);
+    expect(single).not.toHaveBeenCalled();
   });
 });
