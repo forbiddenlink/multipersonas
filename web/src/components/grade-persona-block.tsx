@@ -45,7 +45,7 @@ export function GradePersonaBlock({ persona }: { persona: LoadedGradePersona }) 
           {screenshotUrl && (
             <figure className="max-w-xl space-y-2">
               {/* Signed, short-lived private URL; plain img avoids next/image remote config. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- signed private URL, next/image needs remote config */}
               <img
                 src={screenshotUrl}
                 alt={`Screenshot of the page where the AI visitor stopped${view.pageUrl ? `: ${displayPath(view.pageUrl)}` : ""}`}

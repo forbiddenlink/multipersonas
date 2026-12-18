@@ -3,6 +3,8 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
+  // A suppression that no longer suppresses anything is dead weight an agent copies as precedent.
+  { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
     // web/ has its own eslint-config-next setup. Root lint covers the CLI,
     // worker and experiments/scripts, and never touches build output.

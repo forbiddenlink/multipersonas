@@ -54,7 +54,7 @@ export function GradeBadgeEmbed({ token, host }: { token: string; host: string }
       {/* Live Badge Preview */}
       <div className="mt-4 flex items-center gap-4 rounded-sm border border-border bg-background px-4 py-3">
         <span className="text-xs text-muted-foreground">Preview:</span>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- badge is served by our own API route, nothing for next/image to optimize */}
         <img
           src={`/api/grade/${token}/badge`}
           alt={`Accessibility grade preview for ${host}`}

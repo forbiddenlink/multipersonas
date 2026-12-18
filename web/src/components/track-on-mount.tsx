@@ -18,7 +18,7 @@ export function TrackOnMount({
     fired.current = true;
     trackProductEvent(event, properties);
     // Once per mount by design; later prop changes must not re-fire.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once per mount; props are read at mount only
   }, []);
 
   return null;
