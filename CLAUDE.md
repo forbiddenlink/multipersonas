@@ -9,11 +9,11 @@ This is a pnpm workspace monorepo: the CLI/engine at the repo root, plus `web/` 
 ## Stack
 
 - Node >=22.12 (root `engines`; commander, chalk and ai require it); Vercel deploys `web/` on Node 24.x
-- TypeScript 6.0.3
-- CLI/engine deps: `playwright` ^1.64.1, `@axe-core/playwright` ^4.13.0, `ai` ^7.0.84 + `@ai-sdk/anthropic` ^4.0.45, `commander` ^15.0.0, `zod` ^4.4.3, `vitest` 4.1.11
-- `web/`: Next.js 16.4.5, React 19.2.8, Tailwind CSS 4.3.3, `@base-ui/react` ^1.7.0, `@supabase/ssr` + `@supabase/supabase-js`, Stripe 22.4.0, `@sentry/nextjs` ^10.71.0, PostHog (`posthog-js`), `shadcn` 4.19.0, Playwright for e2e
+- Versions live in `package.json`, `web/package.json` and `worker/package.json`; read them there, not from this file.
+- CLI/engine: TypeScript, `playwright` + `@axe-core/playwright`, `ai` (Vercel AI SDK) + `@ai-sdk/anthropic`, `commander`, `zod`, `vitest`
+- `web/`: Next.js, React, Tailwind CSS, `@base-ui/react`, `@supabase/ssr` + `@supabase/supabase-js`, Stripe, `@sentry/nextjs`, PostHog (`posthog-js`), `shadcn`, Playwright for e2e
 - `worker/`: `tsx`, `@supabase/supabase-js`, `@sentry/node`, depends on the root package as `personaudit` (workspace dependency)
-- Package manager: pnpm (pnpm-lock.yaml at root; `packageManager: pnpm@10.34.8`)
+- Package manager: pnpm (pnpm-lock.yaml at root; version pinned by `packageManager` in root `package.json`)
 
 ## Commands
 
@@ -25,6 +25,7 @@ pnpm build                 # tsc build to dist/
 pnpm lint                  # eslint .
 pnpm test                  # vitest run
 pnpm test:watch            # vitest
+pnpm test:browser          # real-Chromium tests (browser-conditions, axe-scan); CI runs this, needs Playwright browsers
 pnpm typecheck:test        # tsc --noEmit -p tsconfig.test.json (tests, separate from build tsconfig)
 pnpm exec tsc --noEmit     # typecheck source
 pnpm check:prod-env        # scripts/check-prod-env.mjs against web/.vercel/.env.production.local
@@ -58,13 +59,13 @@ cd web && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
 
 ## Layout
 
-- `src/` - the CLI/engine (TypeScript), packaged as npm package `personaudit`. Published: `personaudit@0.1.0` (verified `npm view personaudit` 2026-09-26), both bins `personaudit` and `mpersonas`. Subdirs: `agent/`, `auth/`, `crawler/`, `domain/`, `grader/`, `personas/`, `report/`, `security/`, `tasks/`.
+- `src/` - the CLI/engine (TypeScript), packaged as npm package `personaudit`. Published to npm as `personaudit` (current version: root `package.json`), both bins `personaudit` and `mpersonas`. Subdirs: `agent/`, `auth/`, `crawler/`, `domain/`, `grader/`, `personas/`, `report/`, `security/`, `tasks/`.
 - `web/` - Next.js app, its own workspace with its own `package.json`, `AGENTS.md`, and `CLAUDE.md` (do not edit those from here; they govern `web/` specifically).
 - `worker/` - persistent background job runner (claims `audit_jobs`, runs the browser + engine, writes results back). Depends on the root package as `personaudit`.
 - `experiments/` - evidence behind the product's positioning claims. Kept on purpose; do not delete.
 - `docs/` - includes `DEPLOYMENT.md`, `RUNBOOK.md`, `TESTING.md`, `ssrf-egress-hardening.md`, ADRs (`docs/adr/`), plans, audits.
 - `examples/github-actions/` - a ready-to-use CI accessibility gate action.
-- `scripts/` - `axe-dogfood.mjs`, `check-bundle-budget.mjs`, `check-prod-env.mjs`, `fixture-session.ts`, `prod-smoke.mjs`, `shot.mjs`, `test-docker-context.sh`, `walkthrough.mjs`.
+- `scripts/` - `axe-dogfood.mjs`, `check-bundle-budget.mjs`, `check-prod-env.mjs`, `eval-walks.ts`, `fixture-session.ts`, `prod-smoke.mjs`, `shot.mjs`, `test-docker-context.sh`, `walkthrough.mjs`.
 - `thoughts/` - `ledgers/` and `shared/` (continuity ledgers).
 - `AI/diagrams/` - architecture diagrams.
 - `.railway/railway.ts` (Railway Infrastructure as Code) builds `worker/Dockerfile` for the Railway worker service (no HTTP port; background process).
@@ -89,7 +90,7 @@ cd web && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
 
 ## Env vars
 
-`.env.example` exists at the repo root but could not be read in this session (the sandbox's secret-file guard blocks all `.env*` files regardless of tool, even `.env.example`). Known env vars from code/docs instead:
+`.env.example` at the repo root is the source of truth for env vars. Commonly needed:
 
 - `ANTHROPIC_API_KEY` - required for `run`/`generate` (persona model calls); not needed for `scan`.
 - `SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL` - Supabase project URL (worker + web).
@@ -104,10 +105,11 @@ cd web && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
 - `STRIPE_TRIAL_DAYS` - optional, default 14, `0` disables. Applied to every paid checkout session.
 - `RESEND_API_KEY` / `SCAN_EMAIL_FROM` - both required before `/api/schedules/notify` emails scheduled-scan results; either unset means no email is sent (the route returns 503).
 
-Re-check `.env.example` directly (outside this sandbox) for the complete, current list.
-
 ## Gotchas
 
+- Keep `page.evaluate` callbacks anonymous and inline, with no named helper functions inside them. tsx/esbuild wraps named functions in a `__name()` helper that does not exist in the browser, so the evaluate throws `__name is not defined` (#273, #295; see the comment in `src/agent/axe-scan.ts`). `pnpm test:browser` catches it.
+- A route or action id that reaches a uuid column must pass `isUuid` (`web/src/lib/uuid.ts`) first, or Postgres throws 22P02 and the page 500s instead of 404ing (#297, #299). `web/src/__tests__/security/uuid-route-params.test.ts` fails when a file under a `[id]` or `[jobId]` route segment lacks the guard.
+- Every `eslint-disable` needs a `-- reason`, and an unused one fails lint (`reportUnusedDisableDirectives`).
 - DNS rebinding is not fully closed in-process by `url-guard.ts` alone (resolve, then Chromium resolves again on connect). Closed at the network layer only on the Railway worker, via a `smokescreen` egress-guard sidecar (`worker/entrypoint.sh`); see `docs/ssrf-egress-hardening.md`.
 - Never simulate a disabled user as a persona. This is a permanent, enforced product constraint (test-enforced in `src/personas/framing.test.ts`), not a style choice.
 - Personas do not outperform a plain crawler at finding accessibility defects (measured in `experiments/personas-vs-crawler/`); don't market or build toward that. Their validated distinct value is task success (`experiments/task-success-validity/`).

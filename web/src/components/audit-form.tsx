@@ -278,7 +278,7 @@ export function AuditForm({
       abortRef.current?.abort();
     };
     // Resume-on-mount only — intentionally run once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- resume-on-mount only; must not re-run when init changes
   }, []);
 
   function handleCheckStatus() {

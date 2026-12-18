@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/uuid";
 import { getSessionPlan, planAllowsPersonas } from "@/lib/entitlements";
 import { RetestButton } from "@/components/retest-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -104,6 +105,8 @@ export default async function AuditDetailPage({
       ? statusParam
       : "all";
   const selectedOwner = typeof ownerParam === "string" ? ownerParam.trim() : "";
+  // A non-uuid id would make Postgres throw 22P02 on the cast; it is a 404, not a lookup.
+  if (!isUuid(id)) notFound();
   const supabase = await createClient();
 
   // RLS scopes this to the caller's own rows; a mismatched or missing id both

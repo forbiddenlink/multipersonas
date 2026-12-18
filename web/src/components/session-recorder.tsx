@@ -570,7 +570,7 @@ export function SessionRecorder({
                 <div className="relative aspect-[16/10] w-full overflow-hidden border border-border bg-muted">
                   {focusedStep.screenshotUrl ? (
                     // Signed, short-lived private URL: a plain img avoids next/image remote config.
-                    // eslint-disable-next-line @next/next/no-img-element
+                    // eslint-disable-next-line @next/next/no-img-element -- signed private URL, next/image needs remote config
                     <img
                       src={focusedStep.screenshotUrl}
                       alt={`${focusedPersona.name}, step ${focusedStepIdx + 1}: ${focusedStep.action}`}
