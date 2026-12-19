@@ -43,6 +43,22 @@ jobs:
           await import("./src/job-process.ts");
           })();'
 
+      # Imports alone pass even when the image ships a Chromium build for a different
+      # Playwright version (#313: every hosted grade failed for 18 days that way). Launch
+      # the browser the engine resolves and render a page, so that drift fails here.
+      - name: Verify Chromium launches in the image
+        run: >-
+          docker run --rm --network none --entrypoint node personaudit-worker:test
+          --input-type=module --eval
+          'const { chromium } = await import("playwright");
+          const browser = await chromium.launch();
+          const page = await browser.newPage();
+          await page.setContent("<h1>ok</h1>");
+          const text = await page.textContent("h1");
+          await browser.close();
+          if (text !== "ok") { console.error("unexpected page text:", text); process.exit(1); }
+          console.log("chromium launch ok");'
+
       # SEC-001: through the real entrypoint, prove the scan and a browser-position descendant
       # run as a separate, capability-free uid and cannot find a canary service-role key in any
       # process. The key value is a per-run canary, never a real key.
