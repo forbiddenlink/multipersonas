@@ -41,6 +41,12 @@ async function readCapped(res: Response, maxBytes: number): Promise<string> {
 /**
  * GET a URL with SSRF checks on every hop. Redirects are followed by hand so each
  * destination goes through assertUrlAllowed. Never throws: failures come back as status 0.
+ *
+ * Known gap: assertUrlAllowed resolves the hostname, then fetch resolves it again on
+ * connect, so a DNS-rebinding host can pass the check and connect to a private address.
+ * This is acceptable while ai-readiness runs only from the CLI, on the user's own machine.
+ * Before any hosted caller uses it, route it through the worker's smokescreen egress proxy
+ * (docs/ssrf-egress-hardening.md) or pin the resolved address for the connection.
  */
 export async function guardedGet(rawUrl: string, opts: GuardedFetchOptions = {}): Promise<FetchResult> {
   const doFetch = opts.fetch ?? fetch;
