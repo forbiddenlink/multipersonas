@@ -42,9 +42,10 @@ describe("sample run (home hero)", () => {
 describe("persona-first copy keeps the product's hard lines", () => {
   const files = ["src/app/page.tsx", "src/app/pricing/page.tsx", "src/components/dossier/sample-run.tsx", "src/lib/sample-evidence.ts"];
 
-  it("leads the home page with the stuck-moment question", () => {
+  it("leads the home page with the free grade, then the stuck-moment question", () => {
     const home = read("src/app/page.tsx");
-    expect(home).toMatch(/See where a first[\-\u2011]time visitor gets stuck on your site\./);
+    expect(home).toMatch(/Get a free accessibility grade for your site\./);
+    expect(home).toMatch(/see where a first[\-\u2011]time visitor gets stuck\./);
     expect(home).not.toMatch(/<SampleStuckMoment|<SampleRunLedger/);
     expect(home).toMatch(/They do not find accessibility\s+defects/);
     expect(home).toMatch(/18 of 20/);

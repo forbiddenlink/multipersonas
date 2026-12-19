@@ -13,7 +13,7 @@ const hits = (n: number) => `${n} ${n === 1 ? "issue" : "issues"}`;
 
 /**
  * Signature move. A pinned stage (about three screen heights of scroll) in four frames:
- * 1 the placard shows the saucedemo.com public-scan grade, 2 the kitchen door swings open,
+ * 1 the placard shows the saucedemo.com public-scan grade, 2 the login door swings open,
  * 3 the crawl states behind it appear one by one with their issue counts, 4 the net-new
  * tally lands on the door with the tag "Public scan missed these."
  *
@@ -34,17 +34,17 @@ export function DoorStage() {
         <div className="min-w-0">
           <p className="pa-kicker">Same site, two looks</p>
           <h2 id="door-heading" className="pa-h mt-3 text-[clamp(2.4rem,5vw,4rem)]">
-            The window says A. The kitchen door says otherwise.
+            A public scan sees one page. Your users see the whole flow.
           </h2>
           <ol className="pa-captions">
             <li>
               <span>
-                The window shows saucedemo.com&apos;s public scan: {letter ? `grade ${letter}, ` : ""}
+                The public scan of saucedemo.com: {letter ? `grade ${letter}, ` : ""}
                 {hits(SAUCE.publicScan)}.
               </span>
             </li>
             <li>
-              <span>The kitchen door is the login. It swings open.</span>
+              <span>Then the visitor logs in.</span>
             </li>
             <li>
               <span>
