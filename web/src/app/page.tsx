@@ -16,15 +16,11 @@ import { PROBE_LEDGER } from "@/lib/probe-ledger";
 import { publicScanLetter } from "@/lib/home-placard";
 import { PLANS } from "@/lib/plans";
 import { isSoloCheckoutOpen } from "@/lib/founding-checkout";
-import { LatestUpdate } from "@/components/latest-update";
 
 // Canonical only — title/description are inherited from the root layout default.
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
-
-// Re-render daily so the 90-day hide on the latest-update line cannot go stale between deploys.
-export const revalidate = 86400;
 
 const PROCEDURE = [
   {
@@ -119,19 +115,18 @@ export default function Home() {
       </header>
 
       <main id="main" className="exhibits flex-1">
-        {/* ── 2. Hero: a session replay of a persona trying a goal, with the axe-core scan as its own lane. ── */}
+        {/* ── 2. Hero: the free grade first, then a session replay of a persona trying a goal. ── */}
         <section id="scan" aria-labelledby="hero-heading" className="scroll-mt-4">
           <div className="frame break-words pt-6 sm:pt-10">
             <div className="pa-hero-top">
               <div className="min-w-0">
                 {/* LCP element: plain text, no animation. */}
                 <h1 id="hero-heading" className="pa-hero-h">
-                  See where a first‑time visitor gets stuck on your site.
+                  Get a free accessibility grade for your site.
                 </h1>
                 <p className="mt-3 max-w-[40rem] text-base leading-relaxed sm:mt-4 sm:text-lg">
-                  AI personas browse your site toward a goal, like finding pricing or checking
-                  out. Below is one stored run you can scrub through, with the axe-core scan of
-                  the same site kept in its own lane.
+                  Paste a URL. We check up to 10 public pages with axe-core and give you a letter
+                  grade, every failing check, and how to fix it. No signup.
                 </p>
               </div>
               <div className="pa-hero-form">
@@ -145,15 +140,17 @@ export default function Home() {
             </div>
           </div>
           <div className="pa-rec-wrap mt-6 pb-14 sm:mt-8 lg:pb-20">
-            <ReplayRecorder />
-            <p className="mx-auto mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
-              What personas are for: finding where a goal stalls. They do not find accessibility
-              defects. That is axe-core&apos;s job, and it runs underneath every report.
+            <p className="mx-auto mb-4 max-w-3xl text-base leading-relaxed sm:text-lg">
+              Then see where a first-time visitor gets stuck.
+              AI personas browse your site toward a goal, like finding pricing or checking out.
+              They show where a goal stalls. They do not find accessibility defects; axe-core does.
+              Below is one sample run.
             </p>
+            <ReplayRecorder />
           </div>
         </section>
 
-        {/* ── 3. Signature move: the placard and the kitchen door. ── */}
+        {/* ── 3. Signature move: the placard and the login door. ── */}
         <DoorStage />
 
         {/* ── 4. Trust: the next question after the hero quote. The lineup shows who looks, not another replay. ── */}
@@ -202,7 +199,6 @@ export default function Home() {
                 <Link href="/sample-report" className="text-link">Read a sample client report</Link>.
                 {SOLO_OPEN ? ` Grading is free. The hosted workspace starts at $${PLANS.solo.monthlyUsd} a month.` : null}
               </p>
-              <LatestUpdate className="mt-4" />
             </div>
           </div>
         </section>
