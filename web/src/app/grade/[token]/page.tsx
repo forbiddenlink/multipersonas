@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GradeCoverage, GradeCoverageNote } from "@/components/grade-coverage";
+import { GradeCoverage, GradeCoverageNote, GradeManualReview } from "@/components/grade-coverage";
 import { GradeFixFirst } from "@/components/grade-fix-first";
 import { rankFixFirst } from "@/lib/grade-fix-first";
 import { GradeNextSteps } from "@/components/grade-next-steps";
@@ -21,6 +21,7 @@ import { GradeShare } from "@/components/grade-share";
 import { GradeArrival, GRADE_HEADING_ID } from "@/components/grade-arrival";
 import { hostOf, regradePath } from "@/lib/grade-share";
 import { displayPath } from "@/lib/format";
+import { scannedAtUtc } from "@/lib/grade-cover";
 import { RATE_LIMITS } from "@/lib/limits";
 import { EmptyPrompt } from "@/components/forensic/empty-prompt";
 import { createClient } from "@/lib/supabase/server";
@@ -50,6 +51,10 @@ export async function generateMetadata({
     host = new URL(scan.entry_url).host;
   } catch {
     /* keep raw entry_url */
+  }
+
+  if (scan.status === "failed") {
+    return { ...base, title: `Grade failed for ${host}`, description: "The requested accessibility scan could not complete." };
   }
 
   if (scan.status !== "completed" || !scan.report) {
@@ -88,6 +93,8 @@ export default async function GradeResultPage({
     scan.status === "completed" && scan.report ? (scan.report as unknown as GradeReport) : null;
   // Optional AI-visitor walk (worker flag GRADE_PERSONA_ENABLED). Null unless one was planned.
   const persona = completedReport ? await getGradePersona(scan.job_id) : null;
+  const reportTime = scan.completedAt ?? scan.created_at;
+  const timeLabel = scan.completedAt ? "Completed" : "Requested";
 
   return (
     <div className="grade-print-root flex min-h-dvh flex-col pb-[env(safe-area-inset-bottom)]">
@@ -97,7 +104,7 @@ export default async function GradeResultPage({
         <div className="frame pb-14 pt-8 sm:pb-20 sm:pt-10">
           <div className="mx-auto max-w-4xl">
             <p className="grade-print-meta font-mono text-sm">
-              Graded {scan.entry_url} on {gradedOn(scan.created_at)}
+              {scan.entry_url} · {timeLabel} {scannedAtUtc(reportTime)}
             </p>
             <div className="file-tab">
               <span>Case file</span>
@@ -115,7 +122,7 @@ export default async function GradeResultPage({
                 {host} <span className="text-muted-foreground">accessibility grade</span>
               </h1>
               <p className="grade-print-hide mt-2 font-mono text-sm text-muted-foreground">
-                Graded <time dateTime={scan.created_at}>{gradedOn(scan.created_at)}</time>
+                {timeLabel} <time dateTime={reportTime}>{scannedAtUtc(reportTime)}</time>
                 <span aria-hidden="true"> · </span>
                 <span className="break-all">{scan.entry_url}</span>
               </p>
@@ -159,6 +166,7 @@ export default async function GradeResultPage({
                     signedIn={signedIn}
                     entryUrl={scan.entry_url}
                     createdAt={scan.created_at}
+                    completedAt={scan.completedAt}
                     report={completedReport}
                     persona={persona}
                   />
@@ -178,18 +186,13 @@ function plural(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-// UTC calendar date, so the printed line does not depend on the server's timezone.
-function gradedOn(createdAt: string): string {
-  const d = new Date(createdAt);
-  return Number.isNaN(d.getTime()) ? "an unknown date" : d.toISOString().slice(0, 10);
-}
-
 function GradeReportView({
   token,
   host,
   signedIn,
   entryUrl,
   createdAt,
+  completedAt,
   report,
   persona,
 }: {
@@ -198,6 +201,7 @@ function GradeReportView({
   signedIn: boolean;
   entryUrl: string;
   createdAt: string;
+  completedAt: string | null;
   report: GradeReport;
   persona: LoadedGradePersona | null;
 }) {
@@ -208,7 +212,7 @@ function GradeReportView({
     <div className="space-y-10">
       {/* The letter, then the limit, then the first fix. The full list comes after. */}
       <header className="space-y-5 border-y-2 border-foreground py-6">
-        <GradeCoverSheet report={report} host={host} createdAt={createdAt} token={token} />
+        <GradeCoverSheet report={report} host={host} createdAt={createdAt} completedAt={completedAt} token={token} />
         <GradeCoverageNote needsReview={report.needsReview} />
       </header>
 
@@ -324,6 +328,8 @@ function GradeReportView({
           </table>
         </section>
       )}
+
+      <GradeManualReview report={report} />
 
       {persona && <GradePersonaBlock persona={persona} />}
 

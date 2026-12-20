@@ -35,8 +35,8 @@ const WORKFLOW = [
   {
     n: "2",
     title: "Hand over the case file",
-    body: "The CLI writes a Markdown report from the behind-login run. Add the hosted workspace and it exports an evidence report of axe-core findings under your agency's name, not ours.",
-    cmd: "→ client-report.md · white-labeled export",
+    body: "Hand off signed-in findings in the CLI's Markdown report. For scans of public pages in the hosted workspace, Agency founding adds a report under your agency's name.",
+    cmd: "Local CLI: report.md · Hosted public scan: branded report",
   },
   {
     n: "3",
@@ -50,9 +50,9 @@ const WORKFLOW = [
 // data or a customer count.
 const CLIENT_LEDGER = [
   { domain: "northwind-store.com", severity: null, note: "0 new · scanned 2m ago" },
-  { domain: "meridian-clinic.com", severity: "serious", note: "3 findings · checkout, behind login" },
+  { domain: "meridian-clinic.com", severity: "serious", note: "3 findings · public booking page" },
   { domain: "harborview-realty.com", severity: null, note: "0 new · scanned 1h ago" },
-  { domain: "atlas-freight.io", severity: "moderate", note: "1 finding · contrast, dashboard" },
+  { domain: "atlas-freight.io", severity: "moderate", note: "1 finding · contrast on contact page" },
 ] as const;
 
 const STAKES = [
@@ -77,7 +77,7 @@ const AGENCY_FAQS = [
   {
     question: "Is this an overlay widget?",
     answer:
-      "No. Overlays inject a script onto the page and claim that makes the site compliant. Personaudit audits the real DOM with axe-core and hands you the evidence. We don't sell a fix; we sell the truth.",
+      "No. Overlays inject a script onto the page and claim that makes the site compliant. Personaudit checks the page with axe-core and shows the affected elements and rule references.",
   },
   {
     question: "Do you store my client's password?",
@@ -303,7 +303,7 @@ export default function ForAgenciesPage() {
         <section aria-labelledby="honesty-heading" className="border-t border-border bg-card section-y">
           <div className="frame-narrow">
             <h2 id="honesty-heading" className="display text-[clamp(1.9rem,3.4vw,2.6rem)] leading-[1.08]">
-              We don&apos;t sell a fix. We sell the truth.
+              What your report covers
             </h2>
             <div className="mt-6 space-y-4 font-serif text-[1.0625rem] leading-relaxed text-muted-foreground">
               <p>
@@ -331,7 +331,7 @@ export default function ForAgenciesPage() {
         <section aria-labelledby="faq-heading" className="section-y">
           <div className="frame grid gap-8 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:gap-16">
             <h2 id="faq-heading" className="display text-[clamp(1.9rem,3.4vw,2.6rem)] leading-[1.08]">
-              The questions a serious buyer actually asks.
+              Agency plan questions
             </h2>
             <div className="min-w-0 border-t border-border">
               {AGENCY_FAQS.map((faq) => (

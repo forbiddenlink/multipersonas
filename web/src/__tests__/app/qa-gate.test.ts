@@ -6,18 +6,14 @@ const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf-8"
 
 describe("hero", () => {
   const home = read("src/app/page.tsx");
-  it("puts the grade form in the hero and keeps a closing grade CTA", () => {
-    // The hero field posts to /api/grade through GradeForm; the closing CTA focuses it.
+  it("puts the grade form in the hero and lets the nav action focus it", () => {
     expect(home).toMatch(/<GradeForm \/>/);
-    expect(home).toMatch(/<FocusGradeLink[\s\S]{0,700}Grade a site free/);
+    expect(home).toMatch(/<FocusGradeLink[^>]*>Grade my site/);
   });
-  it("reads the price from the plan catalogue, not a literal", () => {
-    expect(home).toMatch(/PLANS\.solo\.monthlyUsd/);
-    expect(home).toMatch(/SOLO_OPEN\s*\?/);
-  });
-  it("names the Solo price in the closing copy only when checkout is open", () => {
-    expect(home).not.toMatch(/Solo is \$39/);
-    expect(home).toMatch(/SOLO_OPEN\s*\? `[^`]*\$\$\{PLANS\.solo\.monthlyUsd\}/);
+  it("links pricing without hard-coding a plan price in the hero", () => {
+    expect(home).toContain('href="/pricing"');
+    expect(home).not.toMatch(/\$[0-9]+/);
+    expect(read("src/app/pricing/page.tsx")).toMatch(/PLANS\.solo\.monthlyUsd/);
   });
 });
 

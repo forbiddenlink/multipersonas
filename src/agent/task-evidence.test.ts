@@ -23,9 +23,10 @@ vi.mock("../security/browser.js", () => ({
     newContext: async () => ({ route: vi.fn(), newPage: async () => page, newCDPSession: async () => ({ send }) }),
   }),
 }));
-vi.mock("../security/url-guard.js", async (original) => ({
-  ...await original<typeof import("../security/url-guard.js")>(),
-  assertUrlAllowed: async (url: string) => new URL(url),
+// The synthetic browser never opens a socket. Stub DNS so both URL guard
+// checks can run without reaching an external resolver.
+vi.mock("node:dns/promises", () => ({
+  lookup: async () => [{ address: "93.184.215.14", family: 4 }],
 }));
 
 vi.mock("./axe-scan.js", async (original) => ({ ...await original<typeof import("./axe-scan.js")>(), runAxeScan: scan }));

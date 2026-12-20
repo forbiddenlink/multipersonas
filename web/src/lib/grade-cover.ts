@@ -7,13 +7,6 @@ export function scannedAtUtc(createdAt: string): string {
   return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-/** Pages evaluated against the page limit, e.g. "7 of 10". Older reports carry no limit. */
-export function pagesReached(report: Pick<GradeReport, "pagesScanned" | "coverage">): string {
-  return report.coverage
-    ? `${report.pagesScanned} of ${report.coverage.pageLimit}`
-    : String(report.pagesScanned);
-}
-
 export type OutcomeTone = "fail" | "pass" | "note";
 
 /**

@@ -9,10 +9,6 @@ export const metadata: Metadata = {
     "Personaudit's commitment to accessibility, the standard we hold our own site to, and how to report a barrier.",
 };
 
-// Result of the last green run of .github/workflows/a11y-dogfood.yml on main (9 October
-// 2026, commit bfe1bcb), which scanned the 16 public routes then listed in
-// scripts/axe-dogfood.mjs. Update these constants by hand with the next green run.
-const LAST_SCAN = { date: "9 October 2026", pages: 16 };
 const SCAN_RUNS_URL =
   "https://github.com/forbiddenlink/multipersonas/actions/workflows/a11y-dogfood.yml";
 
@@ -23,7 +19,7 @@ export default function AccessibilityPage() {
         eyebrow="The fine print"
         title="Accessibility statement"
         mark="statement"
-        lastReviewed="10 October 2026"
+        lastReviewed="19 December 2026"
       >
         <p>
           Personaudit sells accessibility testing, so we hold our own site to the standard we
@@ -39,14 +35,12 @@ export default function AccessibilityPage() {
 
         <h2>How we hold ourselves to it</h2>
         <p>
-          Every public page of this site is scanned with axe-core, the same engine the product
-          runs, in both light and dark themes on every change, and the build fails on any
-          violation. We test keyboard navigation and visible focus, respect
-          reduced-motion preferences, and verify color contrast in both themes.
+          Our CI checks the public pages listed in the sitemap, plus selected sign-in and
+          error screens, with axe-core in both light and dark themes. The workflow also runs
+          browser checks for layout at larger text sizes and reduced-motion preferences.
         </p>
         <p>
-          Last automated scan: {LAST_SCAN.date}, {LAST_SCAN.pages} public pages, both themes, 0
-          axe-core violations at WCAG 2.2 AA plus best practice. See the{" "}
+          For the routes and results from the latest run, see the{" "}
           <a href={SCAN_RUNS_URL} target="_blank" rel="noopener noreferrer" className="text-link">
             scan run history
           </a>

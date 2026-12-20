@@ -12,7 +12,7 @@ import { StartSoloPlanButton } from "@/components/start-solo-plan-button";
 import { UnlockFoundingAccessButton } from "@/components/unlock-founding-access-button";
 import { isFoundingCheckoutOpen, isSoloCheckoutOpen } from "@/lib/founding-checkout";
 import { PROJECT_LIMITS } from "@/lib/entitlements";
-import { trialPeriodDays } from "@/lib/plans";
+import { PLANS, trialPeriodDays } from "@/lib/plans";
 
 // The title and description must not advertise a price the visible page says is not buyable yet.
 export function generateMetadata(): Metadata {
@@ -20,10 +20,10 @@ export function generateMetadata(): Metadata {
   return {
     alternates: { canonical: "/pricing" },
     title: soloOpen
-      ? "Pricing: persona runs from $39, free CLI"
+      ? `Pricing: persona runs from $${PLANS.solo.monthlyUsd}, free CLI`
       : "Pricing: free CLI, persona runs not open yet",
     description: soloOpen
-      ? "Persona runs show where visitors get stuck, with the screenshot and their own words. They start at $39/month with hosted projects and scheduled re-scans. The keyless CLI and CI accessibility gate are free forever. Agency founding access adds white-label reports."
+      ? `Persona runs show where visitors get stuck, with the screenshot and their own words. They start at $${PLANS.solo.monthlyUsd}/month with hosted projects and scheduled re-scans. The keyless CLI and CI accessibility gate are free forever. Agency founding access adds white-label reports.`
       : "Persona runs show where visitors get stuck, with the screenshot and their own words. They are not open for purchase yet. The keyless CLI and CI accessibility gate are free forever.",
   };
 }
@@ -58,12 +58,12 @@ const TIERS: Tier[] = [
       "Hosted grade on up to 10 public pages, no signup",
       `${PROJECT_LIMITS.free} hosted project`,
     ],
-    limits: "No scheduled scans, no hosted persona runs (AI agents that try a task on your site), no exported evidence report.",
+    limits: "A free grade can include one built-in AI visitor when available. Solo adds custom task runs, scheduled scans, and evidence exports.",
   },
   {
     id: "solo",
     name: "Solo",
-    price: "$39",
+    price: `$${PLANS.solo.monthlyUsd}`,
     cadence: "per month",
     who: "One developer or freelancer who wants to see where visitors get stuck on a handful of sites.",
     features: [
@@ -79,7 +79,7 @@ const TIERS: Tier[] = [
   {
     id: "agency",
     name: "Agency founding",
-    price: "$199",
+    price: `$${PLANS.founding.monthlyUsd}`,
     cadence: "per month",
     who: "Agencies shipping many client sites under ADA and EAA pressure.",
     features: [
@@ -103,7 +103,8 @@ type Availability = "yes" | "no" | "roadmap" | string;
  * with no gate behind it is the same defect as a gate the page does not mention.
  */
 const CAPABILITY_LEDGER: { capability: string; note?: string; plans: Record<Tier["id"], Availability> }[] = [
-  { capability: "Persona runs", note: "Public flows, hosted. Task success and stuck moments, labeled AI opinion", plans: { free: "no", solo: "yes", agency: "yes" } },
+  { capability: "Built-in AI visitor with the free grade", note: "One visitor when available", plans: { free: "yes", solo: "yes", agency: "yes" } },
+  { capability: "Custom persona runs", note: "Public flows, hosted. Task success and stuck moments, labeled AI opinion", plans: { free: "no", solo: "yes", agency: "yes" } },
   { capability: "Public-page axe-core grade", note: "Hosted, no signup", plans: { free: "yes", solo: "yes", agency: "yes" } },
   { capability: "Behind-login axe-core scan", note: "CLI only; the session stays on your machine", plans: { free: "yes", solo: "yes", agency: "yes" } },
   { capability: "CI gate on new defects only", note: "Baseline + fail-on, keyless", plans: { free: "yes", solo: "yes", agency: "yes" } },
@@ -472,7 +473,7 @@ export default function PricingPage() {
         <section aria-labelledby="faq-heading" className="border-t border-border bg-card section-y">
           <div className="frame-narrow">
             <h2 id="faq-heading" className="display text-[clamp(1.9rem,3.4vw,2.6rem)] leading-[1.08]">
-              The questions a serious buyer actually asks.
+              Plan questions
             </h2>
             <div className="mt-10 border-t border-border">
               {PRICING_FAQS.map((faq) => (

@@ -122,3 +122,39 @@ The container is disposable and holds nothing worth keeping. Note the two other
 Metabase containers on this machine are **not** fixtures: `metabase-eval` (:3000)
 is an evaluation instance, and `crc-metabase-pilot` (:3030) is CyberReady Clinic
 client property — never a test target.
+
+## Hosted grade journey in staging
+
+Point the canary at a deployed staging web app with its own Supabase project, a running
+staging worker, and [Cloudflare's Turnstile test configuration](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+Use a confirmed Free test account and a publicly reachable fixture you own that reliably
+triggers one named axe rule. The canary creates or reuses that fixture's project, then
+leaves two grade results in the dedicated staging account for inspection. Keep that account
+separate from other staging work so its one project slot remains available.
+
+Set `PERSONAUDIT_STAGING_URL`, `PERSONAUDIT_CANARY_TARGET`, `PERSONAUDIT_CANARY_RULE`,
+`PERSONAUDIT_CANARY_EMAIL`, and `PERSONAUDIT_CANARY_PASSWORD` through the staging environment.
+Run `pnpm --filter web exec playwright test --config playwright.staging.config.ts` or dispatch
+the Staging grade canary workflow. The workflow reads the URL, target and rule from the
+GitHub staging environment variables and the account credentials from its secrets.
+The canary uses real submission, a worker-written report, and the real sign-in and grade
+claim paths. It reruns the same site through the project and opens the second report while
+signed out, including print emulation. Keep the fixture unchanged for the canary. To verify
+a fix, repair the fixture between two manual runs and confirm the known rule disappears
+with comparable coverage.
+
+The canary uses no live payments or outgoing email. Use Stripe test mode and a separate
+inbox for billing and email verification. Browser traces and screenshots are disabled for
+the canary because it handles sign-in credentials and private report links.
+
+## Local signup email confirmation
+
+The gated browser suite exercises signup in a fresh session on desktop and mobile.
+The test uses a unique `@personaudit.test` address, opens the confirmation message in
+the local Mailpit inbox, and verifies that the resulting authenticated session can
+open the Projects page requested at signup. The Supabase stack must include Mailpit
+on port 54324 and use the default web E2E port 3100, which is allow-listed for the
+auth callback. See [Supabase's auth testing guide](https://supabase.com/docs/guides/auth/testing-auth-flows).
+
+Run just this test with `pnpm --filter web test:e2e signup-confirmation` after starting
+the local Supabase stack. No public email provider or real user account is involved.

@@ -15,32 +15,28 @@ export function GradePersonaBlock({ persona }: { persona: LoadedGradePersona }) 
   return (
     <section id="ai-visitor" aria-labelledby="ai-visitor-heading" className="grade-print-hide space-y-4 scroll-mt-6">
       <h2 id="ai-visitor-heading" className="display text-2xl sm:text-3xl">
-        One AI visitor tried your site
+        AI visitor
       </h2>
 
-      {view.kind === "pending" && (
-        <>
-          <p role="status" className="text-sm text-muted-foreground">
-            A simulated visitor is looking around your site now. This section fills in when it finishes.
-            Your grade above is final and does not depend on it.
-          </p>
-          <GradePersonaPoll />
-        </>
-      )}
+      {view.kind === "pending" && <GradePersonaPoll remainingMs={view.remainingMs} />}
 
       {view.kind === "not_run" && (
         <p className="text-sm text-muted-foreground">
-          The AI visitor was not run for this grade. Your grade above is unaffected.
+          An AI visitor result is unavailable for this scan. Your accessibility grade is ready above.
         </p>
       )}
 
       {view.kind === "ready" && (
         <div className="space-y-4">
-          <p className="text-base leading-relaxed">
-            {view.personaName ? <strong>{view.personaName}</strong> : "The visitor"}
-            {view.personaDescription ? `, ${view.personaDescription}, ` : " "}
-            visited your site. {personaOutcomeLine(view.outcome, view.totalSteps)}
-          </p>
+          {view.goals.length > 0 && (
+            <div>
+              <h3 className="font-semibold">What the visitor tried</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+                {view.goals.map((goal, index) => <li key={index}>{goal}</li>)}
+              </ul>
+            </div>
+          )}
+          <p className="text-base leading-relaxed">{personaOutcomeLine(view.outcome, view.totalSteps)}</p>
 
           {screenshotUrl && (
             <figure className="max-w-xl space-y-2">

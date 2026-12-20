@@ -54,8 +54,8 @@ export function selectGradePersona(library: Record<string, unknown>): unknown {
 }
 
 export interface GradePersonaInput {
-  persona: { id: string; name: string; description: string };
   goalCompleted: boolean;
+  executionFailed?: boolean;
   totalSteps: number;
   steps: { step: number; pageUrl: string; screenshotPath: string; reasoning?: string }[];
 }
@@ -82,7 +82,7 @@ function clean(text: string): string {
 export function summarizeGradePersona(input: GradePersonaInput): GradePersonaSummary {
   const steps = input.steps;
   const outcome: GradePersonaOutcome =
-    steps.length === 0 ? "inconclusive" : input.goalCompleted ? "reached" : "stuck";
+    steps.length === 0 || input.executionFailed ? "inconclusive" : input.goalCompleted ? "reached" : "stuck";
 
   const spoken = steps
     .map((s) => (s.reasoning ?? "").trim())

@@ -36,6 +36,10 @@ export const metadata: Metadata = {
   title: "Project",
 };
 
+function formatScheduleTime(timestamp: string): string {
+  return new Date(timestamp).toLocaleString("en-US", { timeZone: "UTC", timeZoneName: "short" });
+}
+
 export default async function ProjectDetailPage({
   params,
   searchParams,
@@ -387,10 +391,12 @@ export default async function ProjectDetailPage({
           </label>
           <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
             <p>
-              Next run: {schedule ? new Date(schedule.next_run_at).toLocaleString() : "after save"}
+              {schedule?.enabled === false ? "Schedule paused" : (
+                <>Next run: {schedule ? formatScheduleTime(schedule.next_run_at) : "after save"}</>
+              )}
             </p>
             <p>
-              Last run: {schedule?.last_run_at ? new Date(schedule.last_run_at).toLocaleString() : "not yet"}
+              Last run: {schedule?.last_run_at ? formatScheduleTime(schedule.last_run_at) : "not yet"}
             </p>
           </div>
           {!scheduleRunnerConfigured ? (

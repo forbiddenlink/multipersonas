@@ -45,7 +45,7 @@ export default function GradePage() {
             <p className="mt-5 max-w-[36rem] text-lg leading-relaxed text-muted-foreground">
               Enter a web address. We check up to 10 public pages on the site and hand back a letter
               grade, what to fix first, and the evidence behind each finding. The grade comes from
-              automated checks only, with no AI opinion in it.
+              automated checks. When available, a built-in AI visitor offers separate feedback on using the site.
             </p>
 
             <div className="sheet mt-8 p-6 sm:p-8">

@@ -60,6 +60,13 @@ export interface GradeRuleHit {
   targets?: string[];
 }
 
+export interface GradeManualCheck {
+  id: string;
+  help: string;
+  nodes: number;
+  example?: string;
+}
+
 export interface PageAxe {
   url: string;
   /** Count of violating NODES per impact (a rule can flag many nodes). */
@@ -75,6 +82,7 @@ export interface PageAxe {
    * Absent on pages scanned before this field.
    */
   incompleteNodes?: number;
+  manualChecks?: GradeManualCheck[];
 }
 
 export interface GradeReport {
@@ -82,7 +90,7 @@ export interface GradeReport {
   score: number; // 0-100, rounded
   pagesScanned: number;
   /** Absent on older reports; counts discovered URLs outside the evaluated scope. */
-  coverage?: { pageLimit: number; skippedPages: number };
+  coverage?: { pageLimit: number; skippedPages: number; failedPages?: number; beyondLimit?: number };
   totalViolations: number;
   byImpact: Record<Impact, number>;
   wcagAAViolations: number;
@@ -105,7 +113,13 @@ export interface GradeReport {
    * stored letter was lowered by the cap. The stored score is shown unchanged.
    */
   cappedOnRead?: true;
-  perPage: { url: string; score: number; violations: number; wcagViolations?: number }[];
+  perPage: {
+    url: string;
+    score: number;
+    violations: number;
+    wcagViolations?: number;
+    manualChecks?: GradeManualCheck[];
+  }[];
   /** Aggregated rule hits, most nodes first. Empty on older stored reports. */
   rules: GradeRuleHit[];
 }
@@ -201,6 +215,7 @@ export function computeGrade(pages: PageAxe[]): GradeReport {
     score: pageScore(p),
     violations: IMPACTS.reduce((s, i) => s + p.violationsByImpact[i], 0),
     wcagViolations: p.wcagAAViolations,
+    ...(p.manualChecks?.length ? { manualChecks: p.manualChecks } : {}),
   }));
 
   const score = Math.round(

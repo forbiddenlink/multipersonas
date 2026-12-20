@@ -72,3 +72,27 @@ export function clearRememberedGradeTokens(): void {
     // ignore
   }
 }
+
+const GRADE_EMAIL_REQUEST_KEY = "pa.gradeEmailRequest.v1";
+
+export function rememberGradeEmailRequest(token: string, status: string | undefined): void {
+  try {
+    // A tab-local acknowledgement for the most recent grade. Never store the address.
+    sessionStorage.setItem(GRADE_EMAIL_REQUEST_KEY, JSON.stringify({
+      token,
+      accepted: status === "saved" || status === "exists",
+    }));
+  } catch {
+    // Storage may be unavailable.
+  }
+}
+
+export function readGradeEmailRequest(token: string): "accepted" | "unconfirmed" | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(GRADE_EMAIL_REQUEST_KEY) ?? "null");
+    if (value?.token !== token) return null;
+    return value.accepted === true ? "accepted" : "unconfirmed";
+  } catch {
+    return null;
+  }
+}

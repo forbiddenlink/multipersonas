@@ -15,7 +15,7 @@ describe("GET /api/grade/[token]/badge", () => {
       pages_visited: ["https://example.com"],
       error: null,
       created_at: new Date().toISOString(),
-      job_id: null,
+      job_id: null, completedAt: null,
       report: {
         grade: "A",
         score: 96,
@@ -48,7 +48,7 @@ describe("GET /api/grade/[token]/badge", () => {
       pages_visited: [],
       error: null,
       created_at: new Date().toISOString(),
-      job_id: null,
+      job_id: null, completedAt: null,
       report: null,
     });
 

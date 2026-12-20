@@ -191,3 +191,19 @@ it("emails an incomplete comparison when the current run failed to scan a previo
   expect(email.text).toContain("https://acme.example/private (step 0): axe timed out");
   expect(`${email.subject} ${email.text} ${email.html}`).not.toMatch(/\d+ fixed|Fixed since|no change since/i);
 });
+
+it.each(["enabled", "notify_email"])("skips a schedule whose %s flag changed after listing", async (changedFlag) => {
+  const fetch = vi.fn(async (input: string | URL | Request) => {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    return Response.json(url.searchParams.get(changedFlag) === "eq.true" ? [] : [{ id: candidate.id }]);
+  });
+  const client = createClient<Database>("https://synthetic.example", "synthetic-key", {
+    auth: { persistSession: false, autoRefreshToken: false, storageKey: `scan-notify-${changedFlag}-test` },
+    global: { fetch },
+  });
+  const backed = supabaseNotifyDeps(client, "https://personaudit.com", async () => ({ ok: true }));
+  const d = deps({ claim: backed.claim });
+  expect(await notifyFinishedScans(d)).toEqual({ sent: 0, skipped: 1, failed: 0 });
+  expect(d.send).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledOnce();
+});
