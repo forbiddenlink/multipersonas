@@ -410,12 +410,13 @@ async function runGradePersona(job: AuditJob, base: Record<string, unknown>): Pr
     if (!pr) throw new Error("grade persona returned no result");
     // The engine reports a failed walk as a partial result, not a throw. Log why, or a
     // 0-step "inconclusive" walk is impossible to diagnose from the worker logs.
-    for (const f of pr.agentResult.scanCoverage?.executionFailures ?? []) {
+    const executionFailures = pr.agentResult.scanCoverage?.executionFailures ?? [];
+    for (const f of executionFailures) {
       console.error(`[worker] grade persona execution failure ${job.id}: ${f.error.slice(0, 300)}`);
     }
     const summary: GradePersonaSummary = summarizeGradePersona({
-      persona: pr.persona,
       goalCompleted: pr.agentResult.goalCompleted,
+      executionFailed: executionFailures.length > 0,
       totalSteps: pr.agentResult.totalSteps,
       steps: pr.agentResult.steps,
     });
@@ -436,8 +437,7 @@ async function runGradePersona(job: AuditJob, base: Record<string, unknown>): Pr
       status: "completed",
       startedAt,
       finishedAt: new Date().toISOString(),
-      personaName: pr.persona.name,
-      personaDescription: pr.persona.description,
+      personaGoals: pr.persona.goals,
       outcome: summary.outcome,
       totalSteps: summary.totalSteps,
       quotes: summary.quotes,
@@ -502,7 +502,7 @@ async function claimAndRun(): Promise<ClaimOutcome> {
       const personaPlan = await gradePersonaPlan(process.env, consumeGradePersonaSlot);
       const stored = personaPlan === "run"
         ? { ...result, persona: { status: "running", startedAt: new Date().toISOString() } }
-        : result;
+        : { ...result, persona: { status: "unavailable" } };
       await persistGradeResult(supabase, claimed.id, stored);
       await logWorkerEvent(claimed, "audit_job.completed", { pagesVisited: result.pagesVisited.length });
       console.log(`[worker] graded ${claimed.id}`);

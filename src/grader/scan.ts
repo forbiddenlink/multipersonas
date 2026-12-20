@@ -143,7 +143,11 @@ export async function gradeScan(
         continue;
       }
 
-      const results = await new AxeBuilder({ page }).analyze();
+      const results = await new AxeBuilder({ page }).analyze().catch(() => null);
+      if (!results) {
+        skipped.push(url);
+        continue;
+      }
       if (results.passes.length === 0 && results.violations.length === 0) {
         skipped.push(url);
         continue;
@@ -186,7 +190,17 @@ export async function gradeScan(
         rules,
         // Present only when axe returned the list, so "not recorded" stays distinct from zero.
         ...(Array.isArray(results.incomplete)
-          ? { incompleteNodes: results.incomplete.reduce((n, i) => n + (i.nodes?.length ?? 0), 0) }
+          ? {
+              incompleteNodes: results.incomplete.reduce((n, i) => n + (i.nodes?.length ?? 0), 0),
+              manualChecks: results.incomplete.filter((rule) => rule.nodes?.length).map((rule) => ({
+                id: rule.id,
+                help: rule.help,
+                nodes: rule.nodes.length,
+                ...(rule.nodes[0]?.target
+                  ? { example: selectorPath(rule.nodes[0].target).slice(0, 240) }
+                  : {}),
+              })),
+            }
           : {}),
       });
       onPage?.(page.url(), visited.length);
@@ -219,10 +233,19 @@ export async function gradeScan(
     throw new Error("No public pages could be evaluated. Please try again.");
   }
 
+  const beyondLimit = remaining();
   return {
     entryUrl: entry.href,
-    report: { ...computeGrade(pages), coverage: { pageLimit: maxPages, skippedPages: skipped.length + remaining().length } },
+    report: {
+      ...computeGrade(pages),
+      coverage: {
+        pageLimit: maxPages,
+        skippedPages: skipped.length + beyondLimit.length,
+        failedPages: skipped.length,
+        beyondLimit: beyondLimit.length,
+      },
+    },
     pagesVisited: visited,
-    skipped: [...skipped, ...remaining()],
+    skipped: [...skipped, ...beyondLimit],
   };
 }

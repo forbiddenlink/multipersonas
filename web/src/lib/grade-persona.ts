@@ -5,14 +5,13 @@
 export type GradePersonaOutcome = "reached" | "stuck" | "inconclusive";
 
 export type GradePersonaView =
-  | { kind: "pending" }
+  | { kind: "pending"; remainingMs: number }
   | { kind: "not_run" }
   | {
       kind: "ready";
       outcome: GradePersonaOutcome;
       totalSteps: number;
-      personaName: string;
-      personaDescription: string;
+      goals: string[];
       quotes: string[];
       /** Object path in the private journeys bucket; the page signs it. Null when none was kept. */
       screenshotPath: string | null;
@@ -45,11 +44,12 @@ export function parseGradePersona(raw: unknown, nowMs: number = Date.now()): Gra
 
   if (raw.status === "running") {
     const started = typeof raw.startedAt === "string" ? Date.parse(raw.startedAt) : NaN;
-    return Number.isFinite(started) && nowMs - started < PERSONA_PENDING_WINDOW_MS
-      ? { kind: "pending" }
+    const remainingMs = PERSONA_PENDING_WINDOW_MS - Math.max(0, nowMs - started);
+    return remainingMs > 0
+      ? { kind: "pending", remainingMs }
       : { kind: "not_run" };
   }
-  if (raw.status === "failed") return { kind: "not_run" };
+  if (raw.status === "failed" || raw.status === "unavailable") return { kind: "not_run" };
   if (raw.status !== "completed") return null;
 
   const outcome = OUTCOMES.find((o) => o === raw.outcome);
@@ -68,8 +68,9 @@ export function parseGradePersona(raw: unknown, nowMs: number = Date.now()): Gra
     kind: "ready",
     outcome,
     totalSteps: steps,
-    personaName: text(raw.personaName, 60),
-    personaDescription: text(raw.personaDescription, MAX_TEXT_CHARS),
+    goals: Array.isArray(raw.personaGoals)
+      ? raw.personaGoals.slice(0, 5).map((goal) => text(goal, MAX_TEXT_CHARS)).filter(Boolean)
+      : [],
     quotes,
     screenshotPath: outcome === "stuck" ? shot : null,
     pageUrl: typeof raw.stuckPageUrl === "string" ? raw.stuckPageUrl.slice(0, 500) : null,
@@ -81,9 +82,9 @@ export function personaOutcomeLine(outcome: GradePersonaOutcome, totalSteps: num
   const steps = `${totalSteps} step${totalSteps === 1 ? "" : "s"}`;
   switch (outcome) {
     case "reached":
-      return `It found what it came for in ${steps}.`;
+      return `The visitor reported reaching its goal in ${steps}.`;
     case "stuck":
-      return `It got stuck after ${steps}.`;
+      return `The visitor stopped after ${steps} without reporting success.`;
     case "inconclusive":
       return "The visit ended before we could tell how it went.";
   }

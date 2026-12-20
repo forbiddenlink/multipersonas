@@ -64,15 +64,17 @@ export async function getGraderScan(token: string) {
 
   let jobStatus: string | null = null;
   let jobError: string | null = null;
+  let completedAt: string | null = null;
   if (data.job_id) {
     const { data: job, error: jobReadError } = await admin
       .from("audit_jobs")
-      .select("status,error")
+      .select("status,error,completed_at")
       .eq("id", data.job_id)
       .maybeSingle();
     if (jobReadError) throw new Error("Could not load scan status.");
     jobStatus = job?.status ?? null;
     jobError = job?.error ?? null;
+    completedAt = job?.status === "completed" ? job.completed_at ?? null : null;
   }
 
   return {
@@ -80,6 +82,7 @@ export async function getGraderScan(token: string) {
     report: currentGradeReport(data.report),
     status: gradeStatusFromJob({ scanStatus: data.status, jobStatus }),
     error: data.error ?? jobError,
+    completedAt,
   };
 }
 

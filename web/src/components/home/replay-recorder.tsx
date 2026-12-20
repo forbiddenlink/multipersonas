@@ -13,10 +13,10 @@ import {
 import { SAUCEDEMO_TRAIL } from "@/lib/probe-ledger";
 
 /**
- * The home hero: a session-replay viewer over one stored set of persona runs, with the
+ * A session-replay viewer over one stored set of persona runs, with the
  * deterministic axe-core scan of the same site as a second, separate lane. Data and its
  * honest limits are documented in lib/sample-replay.ts. Interaction is buttons only, with no
- * transitions or animation, so the hero stays still under reduced motion.
+ * transitions or animation.
  */
 
 const KIND_LABEL: Record<MomentKind, string> = {

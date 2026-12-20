@@ -42,18 +42,15 @@ describe("sample run (home hero)", () => {
 describe("persona-first copy keeps the product's hard lines", () => {
   const files = ["src/app/page.tsx", "src/app/pricing/page.tsx", "src/components/dossier/sample-run.tsx", "src/lib/sample-evidence.ts"];
 
-  it("leads the home page with the free grade, then the stuck-moment question", () => {
+  it("leads with the free grade and links to the report and recorded evidence", () => {
     const home = read("src/app/page.tsx");
     expect(home).toMatch(/Get a free accessibility grade for your site\./);
-    expect(home).toMatch(/see where a first[\-\u2011]time visitor gets stuck\./);
-    expect(home).not.toMatch(/<SampleStuckMoment|<SampleRunLedger/);
-    expect(home).toMatch(/They do not find accessibility\s+defects/);
-    expect(home).toMatch(/18 of 20/);
-    expect(home).toMatch(/makeitfable\.com/);
-  });
-
-  it("links the task-success evidence", () => {
-    expect(read("src/app/page.tsx")).toMatch(/experiments\/task-success-validity/);
+    expect(home).toContain('href="/sample-report"');
+    expect(home).toContain('href="/method#persona-demo"');
+    expect(home).not.toMatch(/<ReplayRecorder|<SampleStuckMoment|<SampleRunLedger/);
+    const method = read("src/app/method/page.tsx");
+    expect(method).toMatch(/task-success-validity/);
+    expect(method).toContain("<ReplayRecorder");
   });
 
   it.each(files)("%s never promises compliance", (file) => {
@@ -61,9 +58,10 @@ describe("persona-first copy keeps the product's hard lines", () => {
     expect(src).not.toMatch(/\bcompliant\b|compliance guarantee/i);
   });
 
-  it("says persona runs are paid-plan only, matching entitlements", () => {
+  it("describes the optional free visitor and paid custom tasks", () => {
     const home = read("src/app/page.tsx");
-    expect(home).toMatch(/Full persona casts are on Solo and up/);
+    expect(home).toMatch(/built-in AI visitor when available/);
+    expect(home).toMatch(/Paid plans let you choose a task/);
     expect(read("src/lib/entitlements.ts")).toMatch(/PERSONA_PLANS[^=]*= \["pro", "team"\]/);
   });
 });

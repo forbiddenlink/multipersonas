@@ -1,3 +1,4 @@
+/* global AbortSignal, fetch */
 // Personaudit dogfoods its own promise: scan our public pages with the exact axe
 // ruleset the product holds other sites to (see src/agent/axe-scan.ts). An
 // accessibility tool that ships accessibility defects is off-brand — this fails CI
@@ -10,36 +11,24 @@ import { AxeBuilder } from "@axe-core/playwright";
 
 const BASE = (process.env.DOGFOOD_URL || "http://localhost:3000").replace(/\/$/, "");
 
-// Public, unauthenticated routes. Gated app surfaces (dashboard, audits, personas)
-// need a session and are out of scope for a headless CI scan (A11Y-001 gap: those and
-// real result pages need a seeded fixture).
-const ROUTES = [
-  "/",
-  "/for-agencies",
-  "/grade",
-  "/sample-report",
-  "/pricing",
-  "/docs",
+const EXTRA_ROUTES = [
   "/auth/login",
   "/auth/signup",
-  "/guides/wcag-checklist",
-  "/guides/common-accessibility-issues",
-  "/guides/screen-reader-testing",
-  "/guides/ci-accessibility-gate",
-  "/guides/accessibility-deadlines",
-  "/security",
-  "/privacy",
-  "/terms",
-  "/accessibility",
-  "/method",
-  "/changelog",
-  // Dynamic and error surfaces reachable without a secret or a real token. Bogus tokens render the
-  // not-found state of the result pages (or the error boundary when the app runs without Supabase,
-  // as in CI); /sample-report above is the public demo report.
+  "/auth/forgot-password",
+  "/auth/update-password",
   "/this-page-does-not-exist",
   "/grade/00000000000000000000000000000000",
   "/r/00000000000000000000000000000000",
 ];
+
+async function discoverRoutes() {
+  const response = await fetch(`${BASE}/sitemap.xml`, { signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error(`Could not read the sitemap (HTTP ${response.status}).`);
+  const sitemap = await response.text();
+  const paths = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, location]) => new URL(location).pathname);
+  if (!paths.includes("/")) throw new Error("The sitemap contains no homepage.");
+  return [...new Set([...paths, ...EXTRA_ROUTES])];
+}
 
 // The site is light-first, toggled by localStorage 'theme' (see layout.tsx no-FOUC
 // script). Light regressions have bitten before (2026-07-30 dogfood), so scan both.
@@ -71,12 +60,13 @@ async function scan(browser, route, theme) {
 }
 
 async function main() {
+  const routes = await discoverRoutes();
   const browser = await chromium.launch();
   let totalViolations = 0;
   const report = [];
 
   try {
-    for (const route of ROUTES) {
+    for (const route of routes) {
       for (const theme of THEMES) {
         let violations;
         try {
@@ -115,7 +105,7 @@ async function main() {
     console.error(`\nDogfood FAILED: ${totalViolations} accessibility violation(s). We don't ship what we flag.`);
     process.exit(1);
   }
-  console.log(`\nDogfood clean: ${ROUTES.length} routes × ${THEMES.length} themes, 0 violations.`);
+  console.log(`\nDogfood clean: ${routes.length} routes × ${THEMES.length} themes, 0 violations.`);
 }
 
 main().catch((e) => {

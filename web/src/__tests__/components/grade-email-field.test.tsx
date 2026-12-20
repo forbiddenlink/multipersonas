@@ -45,6 +45,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 async function ready() {
@@ -56,20 +57,23 @@ describe("GradeForm email field", () => {
     stubFetch(false);
     render(<GradeForm />);
     await ready();
-    expect(screen.queryByLabelText(/email me this grade/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Get the result by email")).not.toBeInTheDocument();
   });
 
   it("stays hidden if the probe fails", async () => {
     stubFetch("error");
     render(<GradeForm />);
     await ready();
-    expect(screen.queryByLabelText(/email me this grade/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Get the result by email")).not.toBeInTheDocument();
   });
 
   it("is offered as clearly optional when the server can send", async () => {
     stubFetch(true);
     render(<GradeForm />);
-    const field = await screen.findByLabelText(/email me this grade/i);
+    const disclosure = await screen.findByText("Get the result by email");
+    expect(disclosure.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(disclosure);
+    const field = screen.getByRole("textbox", { name: /email address/i });
     expect(field).not.toBeRequired();
     expect(screen.getByText("(optional)")).toBeInTheDocument();
   });
@@ -77,7 +81,7 @@ describe("GradeForm email field", () => {
   it("grades without an email by default, sending no email key at all", async () => {
     const fetchMock = stubFetch(true);
     render(<GradeForm />);
-    await screen.findByLabelText(/email me this grade/i);
+    await screen.findByText("Get the result by email");
     fireEvent.change(screen.getByLabelText("Public website URL"), { target: { value: "example.com" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
@@ -90,7 +94,8 @@ describe("GradeForm email field", () => {
   it("sends the normalised address with the grade and tracks the request without it", async () => {
     const fetchMock = stubFetch(true, () => res({ token: TOKEN, emailStatus: "saved" }));
     render(<GradeForm />);
-    fireEvent.change(await screen.findByLabelText(/email me this grade/i), { target: { value: " Visitor@Example.com " } });
+    fireEvent.click(await screen.findByText("Get the result by email"));
+    fireEvent.change(screen.getByRole("textbox", { name: /email address/i }), { target: { value: " Visitor@Example.com " } });
     fireEvent.change(screen.getByLabelText("Public website URL"), { target: { value: "example.com" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
@@ -101,10 +106,35 @@ describe("GradeForm email field", () => {
     expect(calls).toEqual([["grade_email_requested", { surface: "form", outcome: "saved" }]]);
   });
 
+  it.each([
+    ["saved", /email request saved/i, false],
+    ["unavailable", /could not confirm the email request/i, true],
+  ] as const)("carries a %s request into the queued grade view", async (emailStatus, message, showsField) => {
+    stubFetch(true, () => res({ token: TOKEN, emailStatus }));
+    const form = render(<GradeForm />);
+    fireEvent.click(await screen.findByText("Get the result by email"));
+    fireEvent.change(screen.getByRole("textbox", { name: /email address/i }), { target: { value: ADDRESS } });
+    fireEvent.change(screen.getByLabelText("Public website URL"), { target: { value: "example.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
+    });
+    form.unmount();
+
+    render(<GradePoll token={TOKEN} status="queued" />);
+    await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
+    if (showsField) {
+      expect(await screen.findByLabelText(/email me this grade/i)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByLabelText(/email me this grade/i)).not.toBeInTheDocument();
+    }
+    expect(JSON.stringify(sessionStorage)).not.toContain(ADDRESS);
+  });
+
   it("never sends the address to analytics, in any event", async () => {
     stubFetch(true, () => res({ token: TOKEN, emailStatus: "saved" }));
     render(<GradeForm />);
-    fireEvent.change(await screen.findByLabelText(/email me this grade/i), { target: { value: ADDRESS } });
+    fireEvent.click(await screen.findByText("Get the result by email"));
+    fireEvent.change(screen.getByRole("textbox", { name: /email address/i }), { target: { value: ADDRESS } });
     fireEvent.change(screen.getByLabelText("Public website URL"), { target: { value: "example.com" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
@@ -115,7 +145,8 @@ describe("GradeForm email field", () => {
   it("blocks a malformed address in the page, before any grade is queued", async () => {
     const fetchMock = stubFetch(true);
     render(<GradeForm />);
-    fireEvent.change(await screen.findByLabelText(/email me this grade/i), { target: { value: "nope" } });
+    fireEvent.click(await screen.findByText("Get the result by email"));
+    fireEvent.change(screen.getByRole("textbox", { name: /email address/i }), { target: { value: "nope" } });
     fireEvent.change(screen.getByLabelText("Public website URL"), { target: { value: "example.com" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));

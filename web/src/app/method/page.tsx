@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketingShell } from "@/components/marketing-shell";
 import { ContentArticle } from "@/components/dossier/content-article";
+import { ReplayRecorder } from "@/components/home/replay-recorder";
+import "@/components/home/home.css";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/method" },
@@ -198,6 +200,12 @@ export default function MethodPage() {
           .
         </p>
       </ContentArticle>
+      <section id="persona-demo" aria-labelledby="persona-demo-heading" className="pa-home report-paper-surface section-y scroll-mt-6">
+        <div className="frame">
+          <h2 id="persona-demo-heading" className="display mb-5 text-3xl">Explore a recorded example</h2>
+          <ReplayRecorder />
+        </div>
+      </section>
     </MarketingShell>
   );
 }

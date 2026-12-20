@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { ogFonts } from "@/lib/og-fonts";
 import { PALETTE } from "@/lib/og-palette";
 
-export const alt = "Personaudit: scan behind the login with the CLI, keep the password";
+export const alt = "Personaudit: free website accessibility grade";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -35,7 +35,7 @@ export default async function OGImage() {
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: "76px", lineHeight: 1.02, letterSpacing: "-0.03em" }}>
-              Scan behind the login with the CLI. Keep the password.
+              Get a free accessibility grade for your site.
             </div>
             <div
               style={{
@@ -46,7 +46,7 @@ export default async function OGImage() {
                 lineHeight: 1.4,
               }}
             >
-              axe-core at every state a signed-in crawl reaches, run locally.
+              Check up to 10 public pages. See what failed and how to fix it.
             </div>
           </div>
           <div style={{ display: "flex", fontSize: "18px", color: MUTED, fontFamily: "Plex Mono, monospace", letterSpacing: "0.08em" }}>
@@ -67,11 +67,11 @@ export default async function OGImage() {
           }}
         >
           <div style={{ fontSize: "30px", lineHeight: 1.15, borderBottom: `3px solid ${INK}`, paddingBottom: "18px" }}>
-            The public page passed. The flow behind it didn&apos;t.
+            What the report shows
           </div>
           <div style={{ display: "flex", marginTop: "22px", fontSize: "20px", lineHeight: 1.45 }}>
             <span style={{ backgroundColor: HIGHLIGHT, padding: "0 4px" }}>
-              Behind auth, a crawler without a session never reaches it.
+              Pages evaluated, failing rules, and checks that need a person.
             </span>
           </div>
           <div
@@ -91,8 +91,8 @@ export default async function OGImage() {
               transform: "rotate(-5deg)",
             }}
           >
-            3 critical
-            <span style={{ fontSize: "14px", letterSpacing: "0.02em" }}>0 on public page</span>
+            axe-core
+            <span style={{ fontSize: "14px", letterSpacing: "0.02em" }}>Automated checks</span>
           </div>
         </div>
       </div>

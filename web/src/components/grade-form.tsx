@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { safeAnalyticsHost, trackProductEvent } from "@/lib/analytics";
 import { GradeEmailField } from "@/components/grade-email-field";
 import { normalizeGradeEmail } from "@/lib/grade-email";
-import { rememberGradeToken } from "@/lib/grade-tokens";
+import { rememberGradeEmailRequest, rememberGradeToken } from "@/lib/grade-tokens";
 import { normalizeGradeInput, prefillFromSearch } from "@/lib/grade-url";
 
 // Public site key is safe to expose (that's its purpose). When unset (local/preview),
@@ -173,6 +173,7 @@ export function GradeForm() {
         turnstile_configured: Boolean(TURNSTILE_SITE_KEY),
       });
       if (emailNormalized) {
+        rememberGradeEmailRequest(token, data.emailStatus);
         // Surface and outcome only. The address never goes to analytics.
         trackProductEvent("grade_email_requested", {
           surface: "form",

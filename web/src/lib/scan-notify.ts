@@ -183,7 +183,9 @@ export function supabaseNotifyDeps(
         .from("project_scan_schedules")
         .update({ last_notified_job_id: c.lastJobId })
         .eq("id", c.id)
-        .eq("last_job_id", c.lastJobId);
+        .eq("last_job_id", c.lastJobId)
+        .eq("enabled", true)
+        .eq("notify_email", true);
       query = c.lastNotifiedJobId
         ? query.eq("last_notified_job_id", c.lastNotifiedJobId)
         : query.is("last_notified_job_id", null);

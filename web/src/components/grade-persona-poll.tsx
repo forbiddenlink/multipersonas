@@ -1,25 +1,33 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-/** Soft-refresh the server component while the AI visitor is still running. Stops by itself
- * once the section leaves the pending state (this component unmounts) or after the deadline.
- * Same pattern as GradePoll: router.refresh() keeps scroll and focus, no meta refresh. */
-const DEADLINE_MS = 3 * 60 * 1000;
-
-export function GradePersonaPoll() {
+export function GradePersonaPoll({ remainingMs }: { remainingMs: number }) {
   const router = useRouter();
+  const [expired, setExpired] = useState(false);
+
   useEffect(() => {
-    const started = Date.now();
-    const id = setInterval(() => {
-      if (Date.now() - started >= DEADLINE_MS) {
-        clearInterval(id);
-        return;
-      }
+    const refresh = setInterval(() => router.refresh(), 6000);
+    const expiry = setTimeout(() => {
+      clearInterval(refresh);
+      setExpired(true);
       router.refresh();
-    }, 6000);
-    return () => clearInterval(id);
-  }, [router]);
-  return null;
+    }, remainingMs);
+    return () => {
+      clearInterval(refresh);
+      clearTimeout(expiry);
+    };
+  }, [router, remainingMs]);
+
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {expired ? "The AI visitor did not return a result in time." : "An AI visitor is exploring the site. Your accessibility grade is ready above."}
+      {expired && (
+        <button type="button" onClick={() => router.refresh()} className="text-link ml-2">
+          Check again
+        </button>
+      )}
+    </p>
+  );
 }

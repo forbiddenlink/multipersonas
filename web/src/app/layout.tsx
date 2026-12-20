@@ -43,10 +43,10 @@ export const metadata: Metadata = {
     siteOrigin()
   ),
   title: {
-    default: "Personaudit: see where visitors get stuck on your site",
+    default: "Personaudit | Free website accessibility grade",
     template: "%s | Personaudit",
   },
-  description: "AI personas browse your site toward a goal and show you where they got stuck, with the screenshot and their own words. A free axe-core accessibility grade backs it, and the free CLI scans behind a login locally (behind-login scanning runs locally with the CLI), so the password never leaves your machine. Not an overlay.",
+  description: "Get a free axe-core accessibility grade for up to 10 public pages. See which rules failed and what to fix. Use the free CLI to scan signed-in pages on your machine.",
   openGraph: {
     type: "website",
     siteName: "Personaudit",

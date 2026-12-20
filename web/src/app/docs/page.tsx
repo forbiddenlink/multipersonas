@@ -19,6 +19,7 @@ const TOC = [
   { id: "scan", label: "Run a scan" },
   { id: "ci-gate", label: "Baseline + CI gate" },
   { id: "personas", label: "Personas" },
+  { id: "ai-readiness", label: "AI crawler readiness" },
   { id: "troubleshooting", label: "Troubleshooting" },
 ] as const;
 
@@ -32,7 +33,7 @@ export default function DocsPage() {
             "Install the CLI, save a session, scan behind a login, and gate CI on new accessibility defects.",
           path: "/docs",
           datePublished: "2026-09-24",
-          dateModified: "2026-09-26",
+          dateModified: "2026-12-19",
         })}
       />
       <ContentArticle
@@ -46,7 +47,7 @@ export default function DocsPage() {
         title="Install and run your first scan"
         mark="first scan"
         dek="The CLI is the whole scanning path. It needs no API key and no account: scan drives a real Chromium, crawls every same-origin state it can reach, and runs axe-core at each one."
-        lastReviewed="26 September 2026"
+        lastReviewed="19 December 2026"
         toc={[...TOC]}
       >
         <h2 id="install">Install</h2>
@@ -207,6 +208,14 @@ export default function DocsPage() {
           baseline, and if one that reached its goal in the baseline errors, the gate exits{" "}
           <code>1</code> rather than guessing.
         </p>
+
+        <h2 id="ai-readiness">Check AI crawler readiness</h2>
+        <p>
+          The <code>ai-readiness</code> command checks the site&apos;s robots.txt, sitemap, llms.txt,
+          structured data, and server-rendered content. Use it alongside the axe-core scan to
+          answer a separate question about how crawlers and agents can read the site.
+        </p>
+        <ContentCodeBlock label="check AI crawler readiness" code="npx personaudit ai-readiness https://example.com" />
 
         <h2 id="troubleshooting">Troubleshooting</h2>
         <h3>&ldquo;Executable doesn&apos;t exist&rdquo; when a scan starts</h3>

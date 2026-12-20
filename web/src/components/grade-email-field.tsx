@@ -1,11 +1,16 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { Button } from "@/components/ui/button";
 import { trackProductEvent } from "@/lib/analytics";
 import { normalizeGradeEmail } from "@/lib/grade-email";
 import { useGradeEmailEnabled } from "@/lib/use-grade-email-enabled";
+
+import { readGradeEmailRequest, rememberGradeEmailRequest } from "@/lib/grade-tokens";
+
+// The first request is stored before navigation. Later submissions update local state.
+const subscribeToEmailRequest = () => () => {};
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -30,9 +35,12 @@ export function GradeEmailField({
   const id = useId();
   if (!enabled) return null;
   return (
-    <div>
+    <details>
+      <summary className="text-link w-fit cursor-pointer py-2 text-sm font-medium">
+        Get the result by email
+      </summary>
       <label htmlFor={id} className="label-mono block">
-        Email me this grade <span className="text-muted-foreground">(optional)</span>
+        Email address <span className="text-muted-foreground">(optional)</span>
       </label>
       <input
         id={id}
@@ -47,10 +55,9 @@ export function GradeEmailField({
         className={`mt-2 w-full sm:max-w-sm ${INPUT_CLASS}`}
       />
       <p id={`${id}-hint`} className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-        Leave it blank to just watch the result here. If you add it, we send one email when the
-        grade finishes, then delete the address.
+        We send one email when the grade finishes, then delete the address.
       </p>
-    </div>
+    </details>
   );
 }
 
@@ -69,17 +76,28 @@ export function GradeEmailCapture({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const previousRequest = useSyncExternalStore(
+    subscribeToEmailRequest,
+    () => readGradeEmailRequest(token),
+    () => null,
+  );
 
-  if (!enabled) return null;
-
-  if (done) {
+  if (done || previousRequest === "accepted") {
     return (
       <div className="mt-4 border-t border-border pt-4">
         <p role="status" className="font-mono text-sm">
-          Saved. We will send one email when this grade finishes, then delete your address.
+          Email request saved. We will send one email when this grade finishes, then delete the address.
         </p>
       </div>
     );
+  }
+
+  if (!enabled) {
+    return previousRequest === "unconfirmed" ? (
+      <p role="status" className="mt-4 text-sm">
+        Your grade is running. We could not confirm the email request. Keep this page open to see the result.
+      </p>
+    ) : null;
   }
 
   const turnstileReady = !TURNSTILE_SITE_KEY || turnstileToken !== null;
@@ -112,6 +130,7 @@ export function GradeEmailCapture({ token }: { token: string }) {
       }
       // Event names the surface only. The address never goes to analytics.
       trackProductEvent("grade_email_requested", { surface: "poll", outcome: data.status ?? "saved" });
+      rememberGradeEmailRequest(token, data.status ?? "saved");
       setDone(true);
     } catch {
       setError("Could not reach the server. Please try again.");
@@ -127,6 +146,11 @@ export function GradeEmailCapture({ token }: { token: string }) {
       onFocusCapture={() => setArmed(true)}
       className="mt-4 space-y-2 border-t border-border pt-4"
     >
+      {previousRequest === "unconfirmed" && (
+        <p role="status" className="text-sm">
+          Your grade is running. We could not confirm the email request. You can try again below.
+        </p>
+      )}
       <label htmlFor={id} className="label-mono block">
         Rather not wait? Email me this grade
       </label>

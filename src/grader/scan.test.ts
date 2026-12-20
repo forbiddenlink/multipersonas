@@ -114,7 +114,7 @@ describe("grader evidence failures", () => {
     expect(result.pagesVisited).toEqual([root, healthy]);
     expect(result.report.pagesScanned).toBe(2);
     expect(result.skipped).toEqual([unavailable, remaining]);
-    expect(result.report.coverage).toEqual({ pageLimit: 2, skippedPages: 2 });
+    expect(result.report.coverage).toEqual({ pageLimit: 2, skippedPages: 2, failedPages: 1, beyondLimit: 1 });
     expect(mocks.analyze).toHaveBeenCalledTimes(2);
   });
 
@@ -273,12 +273,16 @@ describe("grader cross-page evidence", () => {
       passes: [{ id: "html-has-lang" }],
       violations: [],
       incomplete: [
-        { id: "color-contrast", nodes: [{}, {}, {}] },
+        { id: "color-contrast", help: "Check color contrast", nodes: [{ target: ["#header"] }, {}, {}] },
         { id: "aria-valid-attr-value", nodes: [{}] },
       ],
     });
     const { report } = await gradeScan(mocks.currentUrl);
     expect(report.needsReview).toBe(4);
+    expect(report.perPage[0]?.manualChecks?.[0]).toEqual({
+      id: "color-contrast", help: "Check color contrast", nodes: 3, example: "#header",
+    });
+    expect(report.totalViolations).toBe(0);
   });
 
   it("records zero when axe returned an empty incomplete list", async () => {

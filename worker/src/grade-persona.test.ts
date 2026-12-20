@@ -82,7 +82,6 @@ const step = (n: number, reasoning?: string) => ({
   step: n, action: "click", detail: "", pageUrl: `https://x.test/${n}`, screenshotPath: `/o/s${n}.png`, timestamp: 0, reasoning,
 });
 const input = (over: Partial<GradePersonaInput> = {}): GradePersonaInput => ({
-  persona: { id: "impatient-executive", name: "Rachel", description: "a busy VP on her phone" },
   goalCompleted: false,
   totalSteps: 3,
   steps: [step(1, "I see the headline."), step(2), step(3, "I cannot find pricing anywhere.")],
@@ -108,6 +107,12 @@ describe("summarizeGradePersona", () => {
     expect(s.quotes).toEqual([]);
     expect(s.stuckStep).toBeNull();
   });
+  it("treats an interrupted walk with recorded steps as inconclusive", () => {
+    expect(summarizeGradePersona(input({ executionFailed: true }))).toMatchObject({
+      outcome: "inconclusive", stuckStep: null,
+    });
+  });
+
   it("keeps at most two quotes and truncates long ones", () => {
     const long = "word ".repeat(200);
     const s = summarizeGradePersona(input({ steps: [step(1, long), step(2, "b"), step(3, "c")] }));

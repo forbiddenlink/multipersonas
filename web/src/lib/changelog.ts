@@ -27,6 +27,11 @@ export const CHANGELOG_PR_BASE = "https://github.com/forbiddenlink/multipersonas
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-17",
+    text: "The new ai-readiness command checks robots.txt, sitemaps, llms.txt, structured data, and server-rendered content.",
+    pr: 307,
+  },
+  {
     date: "2026-12-01",
     text: "run --fail-on-task-regression now fails when its baseline file is missing, instead of passing every run on a typo'd path.",
     pr: 286,

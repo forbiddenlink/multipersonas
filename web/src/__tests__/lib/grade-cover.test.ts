@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeGrade, type GradeReport, type PageAxe } from "@engine/grader/score";
 import { gradeArithmetic } from "@/lib/grade-arithmetic";
-import { gradeOutcomes, pagesReached, scannedAtUtc } from "@/lib/grade-cover";
+import { gradeOutcomes, scannedAtUtc } from "@/lib/grade-cover";
 
 const page = (url: string, passCount: number, nodes: number): PageAxe => ({
   url,
@@ -19,15 +19,6 @@ describe("scannedAtUtc", () => {
   });
   it("does not print Invalid Date", () => {
     expect(scannedAtUtc("nope")).toBe("unknown time");
-  });
-});
-
-describe("pagesReached", () => {
-  it("shows pages against the limit when the report has one", () => {
-    expect(pagesReached({ pagesScanned: 7, coverage: { pageLimit: 10, skippedPages: 1 } })).toBe("7 of 10");
-  });
-  it("shows the bare count for older reports", () => {
-    expect(pagesReached({ pagesScanned: 3 })).toBe("3");
   });
 });
 

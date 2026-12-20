@@ -33,7 +33,7 @@ declare module "personaudit/orchestrator" {
     reasoning?: string;
   }
   export interface EnginePersonaResult {
-    persona: { id: string; name: string; description: string };
+    persona: Pick<import("personaudit/personas/types").Persona, "id" | "name" | "description" | "goals">;
     agentResult: {
       scanCoverage?: import("personaudit/engine").ScanCoverage;
       taskEvidence?: import("personaudit/tasks").TaskEvidence;

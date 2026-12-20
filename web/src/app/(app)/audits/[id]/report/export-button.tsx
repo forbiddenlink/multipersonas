@@ -87,6 +87,9 @@ export function ExportButton({
       >
         Download CSV
       </Button>
+      {csvRows.length === 0 && (
+        <p className="text-sm text-muted-foreground">There are no findings to export as CSV.</p>
+      )}
     </div>
   );
 }
