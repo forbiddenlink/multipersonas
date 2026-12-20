@@ -119,7 +119,8 @@ export default function RootLayout({
           Skip to main content
         </a>
         <PostHogProvider>{children}</PostHogProvider>
-        <VercelAnalytics />
+        {/* /_vercel/insights only exists on Vercel; self-hosted runs (CI smoke) would 404 the script. */}
+        {process.env.VERCEL === "1" && <VercelAnalytics />}
       </body>
     </html>
   );
