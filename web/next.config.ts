@@ -71,6 +71,10 @@ const nextConfig: NextConfig = {
         source: "/r/:token",
         headers: sharedReportHeaders,
       },
+      {
+        source: "/grade/:token",
+        headers: sharedReportHeaders,
+      },
     ];
   },
   async redirects() {

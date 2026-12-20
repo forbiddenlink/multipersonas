@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
 import { PALETTE, PALETTE_DARK } from "@/lib/og-palette";
+import { VercelAnalytics } from "@/components/vercel-analytics";
 import { PostHogProvider } from "@/components/posthog-provider";
 import "./globals.css";
 import { siteOrigin } from "@/lib/site-url";
@@ -118,6 +119,8 @@ export default function RootLayout({
           Skip to main content
         </a>
         <PostHogProvider>{children}</PostHogProvider>
+        {/* /_vercel/insights only exists on Vercel; self-hosted runs (CI smoke) would 404 the script. */}
+        {process.env.VERCEL === "1" && <VercelAnalytics />}
       </body>
     </html>
   );
