@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
 import { PALETTE, PALETTE_DARK } from "@/lib/og-palette";
-import { Analytics } from "@vercel/analytics/next";
+import { VercelAnalytics } from "@/components/vercel-analytics";
 import { PostHogProvider } from "@/components/posthog-provider";
 import "./globals.css";
 import { siteOrigin } from "@/lib/site-url";
@@ -119,7 +119,7 @@ export default function RootLayout({
           Skip to main content
         </a>
         <PostHogProvider>{children}</PostHogProvider>
-        <Analytics />
+        <VercelAnalytics />
       </body>
     </html>
   );
