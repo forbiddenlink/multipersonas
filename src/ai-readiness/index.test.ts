@@ -170,6 +170,13 @@ describe("server-rendered content", () => {
     expect(i.fix).toMatch(/server|static|prerender/i);
   });
 
+  it("fails an empty JS shell whose inline script is cut off by the response size cap", async () => {
+    const state = `window.__STATE__ = "${"lorem ipsum ".repeat(100_000)}";`;
+    const shell = `<html><head><title>App</title></head><body><div id="root"></div><script>${state}</script></body></html>`;
+    const { report } = await run({ ...GOOD, [`${SITE}/`]: { ...HTML, body: shell } });
+    expect(item(report, "server-rendered-content").status).toBe("fail");
+  });
+
   it("warns when there is only a little text", async () => {
     const thin = `<html><head><title>T</title></head><body><p>${"word ".repeat(20)}</p></body></html>`;
     const { report } = await run({ ...GOOD, [`${SITE}/`]: { ...HTML, body: thin } });

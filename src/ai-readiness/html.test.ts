@@ -45,4 +45,17 @@ describe("visibleText", () => {
   it("returns nothing for an empty JS shell", () => {
     expect(visibleText(`<html><body><div id="root"></div><script src="/app.js"></script></body></html>`)).toBe("");
   });
+
+  it.each([
+    ["script", `<script>var a = "many words here";`],
+    ["style", `<style>.a{content:"many words here"}`],
+    ["comment", `<!-- many words here`],
+    ["tag", `<div data-state="many words here`],
+  ])("drops an unfinished %s at the end of a truncated document", (_name, tail) => {
+    expect(visibleText(`<body><p>Hello</p>${tail}`)).toBe("Hello");
+  });
+
+  it("does not let comment or tag text inside a script or attribute hide later content", () => {
+    expect(visibleText(`<script>var a = "<!--";</script><p data-x="<script>">Hello</p><svg/><p>world</p>`)).toBe("Hello world");
+  });
 });
