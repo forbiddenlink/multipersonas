@@ -72,7 +72,9 @@ export interface HeadInfo {
 }
 
 export function extractHead(html: string): HeadInfo {
-  const t = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(html);
+  // The document title lives in <head>. SVG and template titles are already blanked out.
+  const [headPart = ""] = stripNonContent(html).split(/<\/head\b|<body\b/i);
+  const t = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(headPart);
   const title = t ? decodeEntities(t[1] ?? "").replace(/\s+/g, " ").trim() : "";
 
   let description = "";

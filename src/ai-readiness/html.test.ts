@@ -36,6 +36,24 @@ describe("extractHead", () => {
   });
 });
 
+describe("extractHead title", () => {
+  it.each([
+    ["an SVG in the body", `<html><head></head><body><svg><title>Menu</title></svg></body></html>`],
+    ["an SVG without head or body tags", `<svg><title>Menu</title></svg>`],
+    ["a comment", `<head><!-- <title>Old</title> --></head>`],
+    ["a script string", `<head><script>var t = "<title>JS</title>";</script></head>`],
+    ["a template", `<head><template><title>T</title></template></head>`],
+    ["the body", `<head></head><body><title>Late</title></body>`],
+  ])("ignores a title inside %s", (_name, html) => {
+    expect(extractHead(html).title).toBe("");
+  });
+
+  it("reads the head title when an SVG title is also present", () => {
+    const h = extractHead(`<head><title>Page</title></head><body><svg><title>Menu</title></svg></body>`);
+    expect(h.title).toBe("Page");
+  });
+});
+
 describe("visibleText", () => {
   it("drops script, style, noscript, comments and tags", () => {
     const t = visibleText(`<body><script>var x = "lots of words here";</script><style>p{}</style><!-- c --><noscript>enable js</noscript><p>Hello <b>big</b> world</p></body>`);

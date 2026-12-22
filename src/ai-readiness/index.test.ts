@@ -161,6 +161,14 @@ describe("structured data and head tags", () => {
   });
 });
 
+describe("document title", () => {
+  it("fails a page whose only title belongs to an SVG", async () => {
+    const body = GOOD_HTML.replace("<title>Acme Widgets</title>", "").replace("<main>", "<svg><title>Menu</title></svg><main>");
+    const { report } = await run({ ...GOOD, [`${SITE}/`]: { ...HTML, body } });
+    expect(item(report, "title").status).toBe("fail");
+  });
+});
+
 describe("server-rendered content", () => {
   it("fails when the homepage is an empty JS shell", async () => {
     const shell = `<html><head><title>App</title></head><body><div id="root"></div><script src="/a.js"></script></body></html>`;
