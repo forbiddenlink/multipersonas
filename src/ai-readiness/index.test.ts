@@ -161,6 +161,14 @@ describe("structured data and head tags", () => {
   });
 });
 
+describe("document title", () => {
+  it("fails a page whose only title belongs to an SVG", async () => {
+    const body = GOOD_HTML.replace("<title>Acme Widgets</title>", "").replace("<main>", "<svg><title>Menu</title></svg><main>");
+    const { report } = await run({ ...GOOD, [`${SITE}/`]: { ...HTML, body } });
+    expect(item(report, "title").status).toBe("fail");
+  });
+});
+
 describe("server-rendered content", () => {
   it("fails when the homepage is an empty JS shell", async () => {
     const shell = `<html><head><title>App</title></head><body><div id="root"></div><script src="/a.js"></script></body></html>`;
@@ -168,6 +176,13 @@ describe("server-rendered content", () => {
     const i = item(report, "server-rendered-content");
     expect(i.status).toBe("fail");
     expect(i.fix).toMatch(/server|static|prerender/i);
+  });
+
+  it("fails an empty JS shell whose inline script is cut off by the response size cap", async () => {
+    const state = `window.__STATE__ = "${"lorem ipsum ".repeat(100_000)}";`;
+    const shell = `<html><head><title>App</title></head><body><div id="root"></div><script>${state}</script></body></html>`;
+    const { report } = await run({ ...GOOD, [`${SITE}/`]: { ...HTML, body: shell } });
+    expect(item(report, "server-rendered-content").status).toBe("fail");
   });
 
   it("warns when there is only a little text", async () => {

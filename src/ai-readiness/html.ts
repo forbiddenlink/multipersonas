@@ -72,7 +72,9 @@ export interface HeadInfo {
 }
 
 export function extractHead(html: string): HeadInfo {
-  const t = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(html);
+  // The document title lives in <head>. SVG and template titles are already blanked out.
+  const [headPart = ""] = stripNonContent(html).split(/<\/head\b|<body\b/i);
+  const t = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(headPart);
   const title = t ? decodeEntities(t[1] ?? "").replace(/\s+/g, " ").trim() : "";
 
   let description = "";
@@ -94,11 +96,37 @@ export function extractHead(html: string): HeadInfo {
   return { title, description, canonical };
 }
 
+// Attributes are matched so that a ">" or "<script" inside a quoted value does not end the tag.
+const ATTRS = `(?:[^>=]|=(?!\\s*["'])|=\\s*"[^"]*"|=\\s*'[^']*')*`;
+// One left-to-right pass, so whatever opens first wins: "<!--" inside a script is just script text,
+// and "<script" inside a comment is just comment text.
+const TOKENS = new RegExp(
+  [
+    `<!--(?:-?>|[\\s\\S]*?(?:--!?>|$))`, // comment
+    `<svg(?![^\\s/>])${ATTRS}(?<=/)>`, // self-closing svg has no end tag
+    `<(script|style|noscript|template|svg|title|textarea)(?![^\\s/>])${ATTRS}>[\\s\\S]*?(?:</\\1(?![^\\s/>])[^>]*>|$)`,
+    `</?[a-z]${ATTRS}>`, // any other tag
+    `</?[a-z][\\s\\S]*$`, // tag cut off before its ">"
+  ].join("|"),
+  "gi",
+);
+
+/**
+ * Blank out what is never rendered as page content. A response can be cut off by the size cap,
+ * so anything left open runs to the end of the document instead of counting as text.
+ */
+function stripNonContent(html: string): string {
+  return html.replace(TOKENS, (token: string, element?: string) => {
+    if (element) return /^(title|textarea)$/i.test(element) ? token : " ";
+    if (token.startsWith("<!--")) return " ";
+    return token.endsWith(">") ? token : " ";
+  });
+}
+
 /** Text a crawler that does not run JavaScript would see in the raw HTML. */
 export function visibleText(html: string): string {
-  const stripped = html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<[^>]*>/g, " ");
+  const stripped = stripNonContent(html)
+    .replace(/<head\b[\s\S]*?<\/head\s*>/gi, " ")
+    .replace(new RegExp(`<[!?][^>]*>|</?[a-z]${ATTRS}>`, "gi"), " ");
   return decodeEntities(stripped).replace(/\s+/g, " ").trim();
 }
