@@ -14,6 +14,7 @@ const GROUPS: { title: string; links: { href: string; label: string; external?: 
       { href: "/for-agencies", label: "For agencies" },
       { href: "/docs", label: "CLI docs" },
       { href: "/compare", label: "Compare" },
+      { href: "https://remedylog.com", label: "RemedyLog: fix records", external: true },
     ],
   },
   {
@@ -71,7 +72,7 @@ export function SiteFooter({
                   {g.links.map((l) => (
                     <li key={l.href}>
                       {l.external ? (
-                        <a href={l.href} className={`${FOOTER_LINK} break-all`}>
+                        <a href={l.href} className={`${FOOTER_LINK} break-words`}>
                           {l.label}
                         </a>
                       ) : (
