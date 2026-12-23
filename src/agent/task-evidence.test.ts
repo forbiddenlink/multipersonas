@@ -86,6 +86,20 @@ describe("malformed report_finding calls", () => {
     expect(sent).toContain("recommendation must be type string, not array");
   });
 
+  it("records a finding whose recommendation leaked into the description, and hides the broken call", async () => {
+    generateText.mockResolvedValueOnce(call("report_finding", {
+      severity: "minor", category: "usability", title: "t",
+      description: 'd</description>\n<parameter name="recommendation">r</parameter>\n</invoke>\n',
+    }));
+    const rejected: string[] = [];
+    const result = await runPersonaAgent("https://example.com", firstTimeVisitor, directory, {
+      runAxe: false, onRejectedCall: (tool) => { rejected.push(tool); },
+    });
+    expect(result.findings).toMatchObject([{ description: "d", recommendation: "r" }]);
+    expect(rejected).toEqual([]);
+    expect(JSON.stringify((generateText.mock.calls[1]![0] as { messages: unknown }).messages)).not.toContain("<parameter");
+  });
+
   it("counts every kind of rejected call, including an unreadable finish", async () => {
     generateText.mockResolvedValueOnce(malformed)
       .mockResolvedValueOnce(call("misread", { selector: "Contact" }))

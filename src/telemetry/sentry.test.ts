@@ -93,7 +93,7 @@ describe("agent tracing through Sentry", () => {
         severity: "minor", category: "usability", title: "t", description: "d",
         recommendation: [`${SECRET_PAGE_TEXT}-value`], [`${SECRET_PAGE_TEXT}-key`]: 1,
       }));
-      rec.recordedCall("report_finding", 4);
+      rec.recordedCall("report_finding", 4, true);
       rec.recordedCall("finish", 5);
       rec.end("finished");
     });
@@ -145,6 +145,11 @@ describe("agent tracing through Sentry", () => {
     expect(attr(rejected!, "personaudit.tool.invalid_fields")).toBe("recommendation:invalid_type");
     expect(attr(rejected!, "personaudit.tool.received_types")).toBe("recommendation:array");
     expect(attr(rejected!, "personaudit.tool.unexpected_fields")).toBe(1);
+  });
+
+  it("marks a call that was repaired before it was accepted", () => {
+    const repaired = spans().filter((s) => attr(s, "personaudit.tool.repaired") === true);
+    expect(repaired.map((s) => attr(s, "gen_ai.tool.name"))).toEqual(["report_finding"]);
   });
 
   it("counts findings and finish as tool calls, not only browser actions", () => {

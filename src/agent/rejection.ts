@@ -48,3 +48,31 @@ export function findRejection(schema: z.ZodObject, input: unknown): Rejection | 
     unexpectedFields: Object.keys(args).filter((k) => !Object.hasOwn(schema.shape, k)).length,
   };
 }
+
+const LEAKED_FIELD = /<\/\w+>\s*<parameter name="(\w+)">/;
+const TRAILING_TAGS = /(?:\s*<\/\w+>)+\s*$/;
+
+/**
+ * Move a field the model wrote inside its neighbour back to where it belongs.
+ *
+ * Claude sometimes closes a string field with literal tool-call markup and
+ * carries on, so `description` ends in `</description><parameter
+ * name="recommendation">...` and `recommendation` is missing or empty. Asking
+ * again does not help, because the model believes it already sent the field.
+ * Only fills a field that is missing or empty. Returns the input itself when
+ * there is nothing to repair.
+ */
+export function repairLeakedField(schema: z.ZodObject, input: unknown): unknown {
+  if (typeof input !== "object" || input === null) return input;
+  const args = input as Record<string, unknown>;
+  for (const [field, value] of Object.entries(args)) {
+    const leak = typeof value === "string" ? LEAKED_FIELD.exec(value) : null;
+    const target = leak?.[1];
+    if (typeof value !== "string" || !leak || !target || !Object.hasOwn(schema.shape, target)) continue;
+    const text = value.slice(leak.index + leak[0].length).replace(TRAILING_TAGS, "").trim();
+    // More markup means more than one field leaked; leave that for the model to resend.
+    if (args[target] || !text || LEAKED_FIELD.test(text)) continue;
+    return { ...args, [field]: value.slice(0, leak.index).trim(), [target]: text };
+  }
+  return input;
+}
