@@ -45,7 +45,7 @@ export interface WalkRecorder {
    * (report_finding, finish). Without a span these vanish from tool counts:
    * a walk that reports one finding and stops would show zero tool calls.
    */
-  recordedCall(toolName: string, step: number): void;
+  recordedCall(toolName: string, step: number, repaired?: boolean): void;
   event(name: string, attributes?: Record<string, string | number | boolean>): void;
   end(reason: WalkEndReason): void;
 }
@@ -126,10 +126,11 @@ export async function withWalkSpan<T>(
   }, async (span: Span) => {
     const totals = newWalkTotals();
     // A tool call with no work to time: the span marks that it happened and how it went.
-    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid", rejection?: Rejection): void => {
+    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid", rejection?: Rejection, repaired = false): void => {
       const s = tracer.startSpan(`execute_tool ${toolName}`, { attributes: toolSpanAttributes(agent.id, toolName, step) });
       s.setAttribute("personaudit.tool.outcome", outcome);
       if (rejection) s.setAttributes(rejectionAttributes(rejection));
+      if (repaired) s.setAttribute("personaudit.tool.repaired", true);
       if (outcome === "invalid") s.setStatus({ code: SpanStatusCode.ERROR, message: outcome });
       s.end();
     };
@@ -142,7 +143,7 @@ export async function withWalkSpan<T>(
         instantToolSpan(toolName, step, "invalid", rejection);
       },
       rejectedAction: () => { totals.rejectedCalls++; },
-      recordedCall: (toolName, step) => { instantToolSpan(toolName, step, "ok"); },
+      recordedCall: (toolName, step, repaired) => { instantToolSpan(toolName, step, "ok", undefined, repaired); },
       event: (name, attributes) => { span.addEvent(name, attributes); },
       end: (reason) => { totals.endReason ??= reason; },
     };

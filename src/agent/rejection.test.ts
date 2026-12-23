@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findingSchema } from "./engine.js";
-import { findRejection } from "./rejection.js";
+import { findRejection, repairLeakedField } from "./rejection.js";
 
 const valid = { severity: "minor", category: "usability", title: "t", description: "d", recommendation: "r" };
 
@@ -37,5 +37,28 @@ describe("findRejection", () => {
     expect(findRejection(findingSchema, "{broken")).toMatchObject({
       received: ["arguments:string"], reason: "arguments must be type object, not string",
     });
+  });
+});
+
+describe("repairLeakedField", () => {
+  const { recommendation: _omitted, ...rest } = valid;
+  const leaked = (tail: string) => `What is wrong.</description>\n<parameter name="recommendation">Fix it.${tail}`;
+
+  // Endings and shapes seen in live claude-sonnet-5 calls, with and without strict mode.
+  it.each(["", "</parameter>\n</invoke>\n", "</description>\n"])("recovers a leaked recommendation ending in %j", (tail) => {
+    const fixed = { ...rest, description: "What is wrong.", recommendation: "Fix it." };
+    expect(repairLeakedField(findingSchema, { ...rest, description: leaked(tail) })).toEqual(fixed);
+    expect(repairLeakedField(findingSchema, { ...rest, description: leaked(tail), recommendation: "" })).toEqual(fixed);
+  });
+
+  it.each([
+    ["a valid call", valid],
+    ["a field that is already filled", { ...valid, description: leaked("") }],
+    ["a field the tool does not have", { ...rest, description: 'x</description><parameter name="other">y' }],
+    ["more than one leaked field", { ...rest, description: 'x</description><parameter name="recommendation">y</parameter><parameter name="severity">minor' }],
+    ["an empty leaked field", { ...rest, description: 'x</description><parameter name="recommendation"></parameter>' }],
+    ["arguments that are not an object", "{broken"],
+  ])("leaves %s alone", (_name, input) => {
+    expect(repairLeakedField(findingSchema, input)).toBe(input);
   });
 });

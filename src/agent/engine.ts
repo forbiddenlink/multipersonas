@@ -39,7 +39,7 @@ import { parseAriaRef, ariaRefLocator } from "./aria-ref.js";
 import { neutralizeFenceTags, fenceUntrusted } from "../security/untrusted.js";
 import { guardedRoute, assertLandedUrlAllowed } from "../security/redirect-guard.js";
 import { withWalkSpan, withToolSpan, type ToolOutcome, type WalkRecorder } from "./telemetry.js";
-import { findRejection } from "./rejection.js";
+import { findRejection, repairLeakedField } from "./rejection.js";
 import {
   FINDING_CATEGORIES,
   SEVERITIES,
@@ -456,6 +456,8 @@ const agentTools = {
     }),
   }),
   report_finding: tool({
+    // Makes every field present. It does not stop a field landing inside another: see repairLeakedField.
+    strict: true,
     description:
       "Report a UX or usability observation. Do not re-report axe violations listed under KNOWN AXE VIOLATIONS — those are already recorded.",
     inputSchema: z.object({
@@ -1063,7 +1065,10 @@ async function runWalk(
       }
 
       const toolName = toolCall.toolName;
-      const input = (toolCall.input ?? {}) as Record<string, unknown>;
+      // Repaired before it enters the history, so the model never sees its own broken call.
+      const input = (toolName === "report_finding"
+        ? repairLeakedField(findingSchema, toolCall.input ?? {})
+        : toolCall.input ?? {}) as Record<string, unknown>;
 
       // Record assistant message with the tool call
       messages.push({
@@ -1120,7 +1125,7 @@ async function runWalk(
           pageUrl: page.url(),
           screenshotPath,
         });
-        rec.recordedCall(toolName, step);
+        rec.recordedCall(toolName, step, input !== toolCall.input);
         rec.event("finding_reported", { step, severity: f.severity, category: f.category });
 
         steps.push({
