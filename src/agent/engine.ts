@@ -102,6 +102,11 @@ export interface GuardOptions {
    * (experiments/eval-walks); it cannot change the run. Unset in production.
    */
   onModelStep?: (info: ModelStepInfo) => void;
+  /**
+   * Observer for each tool call the engine rejected as malformed. Same contract
+   * as onModelStep: read-only, eval harness only, unset in production.
+   */
+  onRejectedCall?: (toolName: string, step: number) => void;
 }
 
 /** What the engine saw from one generateText call. See GuardOptions.onModelStep. */
@@ -1089,6 +1094,7 @@ async function runWalk(
           const dropped = consecutiveRejectedFindings >= MAX_CONSECUTIVE_REJECTED_FINDINGS;
           // Field names and zod codes come from our schema, never from the page.
           rec.rejectedCall(toolName, step, parsed.error.issues.map((i) => `${i.path.join(".")}:${i.code}`));
+          guard.onRejectedCall?.(toolName, step);
           messages.push({
             role: "tool",
             content: [
