@@ -18,8 +18,8 @@ describe("classifyActionResult", () => {
 
   it("flags calls the engine rejected as invalid", () => {
     expect(classifyActionResult("Unknown action: hover")).toBe("invalid");
-    expect(classifyActionResult("Misread rejected. It was missing required fields (label).")).toBe("invalid");
-    expect(classifyActionResult("Wrong click rejected. It was missing required fields (intended).")).toBe("invalid");
+    expect(classifyActionResult("Misread rejected: expected is missing. Re-record it.")).toBe("invalid");
+    expect(classifyActionResult("Wrong click rejected: intended is missing. Re-record it.")).toBe("invalid");
   });
 
   it("passes ordinary results", () => {

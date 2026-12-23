@@ -3,6 +3,8 @@ import { generateText, tool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { z } from "zod";
 import { initTracing, flushTracing, tracingOptionsFromEnv } from "./sentry.js";
+import { findingSchema } from "../agent/engine.js";
+import { findRejection } from "../agent/rejection.js";
 import { withToolSpan, withWalkSpan } from "../agent/telemetry.js";
 
 // Real @sentry/node, real AI SDK, a mock model and an in-memory transport:
@@ -87,7 +89,10 @@ describe("agent tracing through Sentry", () => {
       rec.modelCall({ inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, toolCalls: result.toolCalls.length });
       await withToolSpan("first-time-visitor", "click", 1, async () => 'Clicked "Buy"', () => "ok");
       await withToolSpan("first-time-visitor", "click", 2, async () => { throw new Error(`locator not found: ${SECRET_PAGE_TEXT}-error`); }, () => "ok").catch(() => {});
-      rec.rejectedCall("report_finding", 3, ["recommendation:invalid_type"]);
+      rec.rejectedCall("report_finding", 3, findRejection(findingSchema, {
+        severity: "minor", category: "usability", title: "t", description: "d",
+        recommendation: [`${SECRET_PAGE_TEXT}-value`], [`${SECRET_PAGE_TEXT}-key`]: 1,
+      }));
       rec.recordedCall("report_finding", 4);
       rec.recordedCall("finish", 5);
       rec.end("finished");
@@ -138,6 +143,8 @@ describe("agent tracing through Sentry", () => {
   it("records which fields were malformed on a rejected call", () => {
     const rejected = spans().find((s) => attr(s, "personaudit.tool.outcome") === "invalid");
     expect(attr(rejected!, "personaudit.tool.invalid_fields")).toBe("recommendation:invalid_type");
+    expect(attr(rejected!, "personaudit.tool.received_types")).toBe("recommendation:array");
+    expect(attr(rejected!, "personaudit.tool.unexpected_fields")).toBe(1);
   });
 
   it("counts findings and finish as tool calls, not only browser actions", () => {
