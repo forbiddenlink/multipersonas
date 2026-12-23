@@ -74,6 +74,8 @@ export interface CaseMetrics {
   hitStepCap: boolean;
   toolCallsPerStep: number;
   zeroToolCallSteps: number;
+  /** Tool calls the engine rejected as malformed. A correct walk can still have these. */
+  rejectedCalls: number;
   finishReasons: Record<string, number>;
   forcedToolChoiceWarnings: number;
   inputTokens: number;
@@ -110,10 +112,13 @@ export interface ModelSummary {
   modelId: string;
   walks: number;
   correct: number;
+  /** Correct walks with no rejected calls. */
+  clean: number;
   completed: number;
   meanModelCalls: number;
   meanStepFraction: number;
   zeroToolCallSteps: number;
+  rejectedCalls: number;
   hitStepCap: number;
   lengthFinishes: number;
   forcedToolChoiceWarnings: number;
@@ -135,10 +140,12 @@ export function summarize(results: CaseMetrics[]): ModelSummary[] {
       modelId,
       walks: rs.length,
       correct: sum((r) => (r.correct ? 1 : 0)),
+      clean: sum((r) => (r.correct && r.rejectedCalls === 0 ? 1 : 0)),
       completed: sum((r) => (r.completed ? 1 : 0)),
       meanModelCalls: sum((r) => r.modelCalls) / n,
       meanStepFraction: sum((r) => r.modelCalls / r.maxSteps) / n,
       zeroToolCallSteps: sum((r) => r.zeroToolCallSteps),
+      rejectedCalls: sum((r) => r.rejectedCalls),
       hitStepCap: sum((r) => (r.hitStepCap ? 1 : 0)),
       lengthFinishes: sum((r) => r.finishReasons["length"] ?? 0),
       forcedToolChoiceWarnings: sum((r) => r.forcedToolChoiceWarnings),
@@ -153,18 +160,18 @@ export function summarize(results: CaseMetrics[]): ModelSummary[] {
 export function formatTable(report: EvalReport): string {
   const rows = report.results.map((r) => [
     r.modelId, r.caseId, `${r.modelCalls}/${r.maxSteps}`, r.completed ? "yes" : "no", r.correct ? "ok" : "WRONG",
-    r.toolCallsPerStep.toFixed(2), String(r.zeroToolCallSteps),
+    r.toolCallsPerStep.toFixed(2), String(r.zeroToolCallSteps), String(r.rejectedCalls),
     Object.entries(r.finishReasons).map(([k, v]) => `${k}:${v}`).join(",") || "-",
     String(r.forcedToolChoiceWarnings), `${r.inputTokens}/${r.outputTokens}`, `${r.cacheReadTokens}/${r.cacheWriteTokens}`, r.error ? "ERR" : "",
   ]);
-  const head = ["model", "case", "calls/max", "done", "verdict", "tools/step", "0-tool", "finishReason", "tc-warn", "tok in/out", "cache r/w", ""];
+  const head = ["model", "case", "calls/max", "done", "verdict", "tools/step", "0-tool", "rejected", "finishReason", "tc-warn", "tok in/out", "cache r/w", ""];
   const table = [head, ...rows];
   const w = head.map((_, i) => Math.max(...table.map((r) => (r[i] ?? "").length)));
   const line = (r: string[]) => r.map((c, i) => c.padEnd(w[i] ?? 0)).join("  ").trimEnd();
-  const sumHead = ["model", "walks", "correct", "done", "mean calls", "mean calls/max", "0-tool", "capped", "length", "tc-warn", "tok in/out", "cache r/w"];
+  const sumHead = ["model", "walks", "correct", "clean", "done", "mean calls", "mean calls/max", "0-tool", "rejected", "capped", "length", "tc-warn", "tok in/out", "cache r/w"];
   const sumRows = report.summary.map((s) => [
-    s.modelId, String(s.walks), `${s.correct}/${s.walks}`, `${s.completed}/${s.walks}`, s.meanModelCalls.toFixed(1),
-    s.meanStepFraction.toFixed(2), String(s.zeroToolCallSteps), String(s.hitStepCap), String(s.lengthFinishes),
+    s.modelId, String(s.walks), `${s.correct}/${s.walks}`, `${s.clean}/${s.walks}`, `${s.completed}/${s.walks}`, s.meanModelCalls.toFixed(1),
+    s.meanStepFraction.toFixed(2), String(s.zeroToolCallSteps), String(s.rejectedCalls), String(s.hitStepCap), String(s.lengthFinishes),
     String(s.forcedToolChoiceWarnings), `${s.inputTokens}/${s.outputTokens}`, `${s.cacheReadTokens}/${s.cacheWriteTokens}`,
   ]);
   const st = [sumHead, ...sumRows];
@@ -198,11 +205,13 @@ export async function runEval(opts: EvalOptions): Promise<EvalReport> {
         const t = { version: 1 as const, goal: c.goal, successText: c.successText };
         const persona = personaForTask({ ...c.persona, maxSteps }, t);
         const infos: ModelStepInfo[] = [];
+        let rejectedCalls = 0;
         let error: string | undefined;
         let result: Awaited<ReturnType<typeof runPersonaAgent>> | undefined;
         try {
           result = await run(new URL(c.path, opts.baseUrl).href, persona, path.join(outDir, modelId, c.id), {
             allowPrivate: true, runAxe: false, task: t,
+            onRejectedCall: () => { rejectedCalls++; },
             onModelStep: (info) => {
               callsUsed++;
               infos.push(info);
@@ -225,6 +234,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalReport> {
           taskStatus: status, finishedExplicitly, hitStepCap: infos.length >= maxSteps && !finishedExplicitly,
           toolCallsPerStep: infos.length ? toolCalls / infos.length : 0,
           zeroToolCallSteps: infos.filter((i) => i.toolCallNames.length === 0).length,
+          rejectedCalls,
           finishReasons,
           forcedToolChoiceWarnings: infos.filter((i) => i.warnings.some((w) => /toolChoice/.test(w))).length,
           inputTokens: infos.reduce((a, i) => a + (i.inputTokens ?? 0), 0),

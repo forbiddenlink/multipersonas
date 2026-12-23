@@ -86,6 +86,20 @@ describe("eval-walks harness", () => {
     expect(formatTable(report)).toContain("3000/3000");
   });
 
+  it("counts rejected calls, so a correct walk with a retry loop is not clean", async () => {
+    const malformed = { toolName: "report_finding", toolCallId: "r", input: { severity: "minor", title: "No recommendation" } };
+    let call = 0;
+    generateText.mockImplementation(async () => ({
+      text: "", toolCalls: [++call <= 2 ? malformed : finish()], finishReason: "tool-calls", usage, warnings: [],
+    }));
+    // The second walk finishes on its first call.
+    const report = await runEval({ modelIds: ["m"], baseUrl: "http://127.0.0.1:3189", outDir: dir, cases: WALK_CASES.slice(0, 2), stepCap: 5 });
+    expect(report.results.map((r) => [r.correct, r.rejectedCalls])).toEqual([[true, 2], [true, 0]]);
+    expect(report.summary[0]).toMatchObject({ walks: 2, correct: 2, clean: 1, rejectedCalls: 2 });
+    expect(JSON.parse(readFileSync(join(dir, "eval-walks.json"), "utf8")).results[0].rejectedCalls).toBe(2);
+    expect(formatTable(report)).toMatch(/correct\s+clean/);
+  });
+
   it("flags a walk that burns every step without a tool call as capped and not completed", async () => {
     page.getByText.mockReturnValue({ all: async () => [] });
     generateText.mockResolvedValue({ text: "I will look around", toolCalls: [], finishReason: "stop", usage, warnings: [] });
