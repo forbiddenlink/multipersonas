@@ -50,6 +50,33 @@ beforeEach(() => {
   send.mockResolvedValue({});
 });
 
+describe("malformed report_finding calls", () => {
+  const call = (toolName: string, input: object) => ({ text: "", toolCalls: [{ toolCallId: `${toolName}-1`, toolName, input }] });
+  const malformed = call("report_finding", { severity: "minor", title: "No recommendation" });
+  const offered = (n: number): boolean => {
+    const { tools, activeTools } = generateText.mock.calls[n]![0] as { tools: object; activeTools?: string[] };
+    return (activeTools ?? Object.keys(tools)).includes("report_finding");
+  };
+
+  it("withholds the tool after two in a row, then offers it again once the persona moves on", async () => {
+    generateText.mockResolvedValueOnce(malformed).mockResolvedValueOnce(malformed)
+      .mockResolvedValueOnce(call("misread", { selector: "Contact", expected: "a form", actual: "a heading" }));
+    const result = await runPersonaAgent("https://example.com", firstTimeVisitor, directory, { runAxe: false });
+    expect(generateText).toHaveBeenCalledTimes(4);
+    expect([0, 1, 2, 3].map(offered)).toEqual([true, true, false, true]);
+    expect(result.findings).toEqual([]);
+  });
+
+  it("keeps offering the tool after a single malformed call, and records the corrected finding", async () => {
+    generateText.mockResolvedValueOnce(malformed).mockResolvedValueOnce(call("report_finding", {
+      severity: "minor", category: "usability", title: "t", description: "d", recommendation: "r",
+    }));
+    const result = await runPersonaAgent("https://example.com", firstTimeVisitor, directory, { runAxe: false });
+    expect([0, 1, 2].map(offered)).toEqual([true, true, true]);
+    expect(result.findings).toHaveLength(1);
+  });
+});
+
 describe("browser conditions are wired into persona runs", () => {
   it("applies throttling before the initial navigation", async () => {
     await runPersonaAgent("https://example.com", mobileSlowConnection, directory, { runAxe: false });

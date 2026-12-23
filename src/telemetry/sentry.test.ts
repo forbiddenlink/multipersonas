@@ -87,7 +87,7 @@ describe("agent tracing through Sentry", () => {
       rec.modelCall({ inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens, toolCalls: result.toolCalls.length });
       await withToolSpan("first-time-visitor", "click", 1, async () => 'Clicked "Buy"', () => "ok");
       await withToolSpan("first-time-visitor", "click", 2, async () => { throw new Error(`locator not found: ${SECRET_PAGE_TEXT}-error`); }, () => "ok").catch(() => {});
-      rec.rejectedCall("report_finding", 3);
+      rec.rejectedCall("report_finding", 3, ["recommendation:invalid_type"]);
       rec.recordedCall("report_finding", 4);
       rec.recordedCall("finish", 5);
       rec.end("finished");
@@ -133,6 +133,11 @@ describe("agent tracing through Sentry", () => {
       ["ok", "ok"],
       ["ok", "ok"],
     ]);
+  });
+
+  it("records which fields were malformed on a rejected call", () => {
+    const rejected = spans().find((s) => attr(s, "personaudit.tool.outcome") === "invalid");
+    expect(attr(rejected!, "personaudit.tool.invalid_fields")).toBe("recommendation:invalid_type");
   });
 
   it("counts findings and finish as tool calls, not only browser actions", () => {

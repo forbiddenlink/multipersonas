@@ -33,8 +33,11 @@ export interface WalkRecorder {
   readonly conversationId: string;
   modelCall(info: ModelCallInfo): void;
   stuckNudge(): void;
-  /** A tool call the engine rejected before running it (malformed arguments). */
-  rejectedCall(toolName: string, step: number): void;
+  /**
+   * A tool call the engine rejected before running it (malformed arguments).
+   * `issues` are "field:code" pairs from our own schema, never argument values.
+   */
+  rejectedCall(toolName: string, step: number, issues?: string[]): void;
   /**
    * A valid tool call the engine handles itself with no page action
    * (report_finding, finish). Without a span these vanish from tool counts:
@@ -121,9 +124,10 @@ export async function withWalkSpan<T>(
   }, async (span: Span) => {
     const totals = newWalkTotals();
     // A tool call with no work to time: the span marks that it happened and how it went.
-    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid"): void => {
+    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid", issues: string[] = []): void => {
       const s = tracer.startSpan(`execute_tool ${toolName}`, { attributes: toolSpanAttributes(agent.id, toolName, step) });
       s.setAttribute("personaudit.tool.outcome", outcome);
+      if (issues.length) s.setAttribute("personaudit.tool.invalid_fields", issues.join(","));
       if (outcome === "invalid") s.setStatus({ code: SpanStatusCode.ERROR, message: outcome });
       s.end();
     };
@@ -131,9 +135,9 @@ export async function withWalkSpan<T>(
       conversationId,
       modelCall: (info) => { addModelCall(totals, info); },
       stuckNudge: () => { totals.stuckNudges++; },
-      rejectedCall: (toolName, step) => {
+      rejectedCall: (toolName, step, issues) => {
         totals.rejectedCalls++;
-        instantToolSpan(toolName, step, "invalid");
+        instantToolSpan(toolName, step, "invalid", issues);
       },
       recordedCall: (toolName, step) => { instantToolSpan(toolName, step, "ok"); },
       event: (name, attributes) => { span.addEvent(name, attributes); },
