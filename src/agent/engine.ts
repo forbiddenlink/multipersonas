@@ -344,6 +344,13 @@ export const findingSchema = z.object({
   recommendation: z.string().min(1),
 });
 
+/**
+ * After this many malformed report_finding calls in a row, the next model call
+ * is not offered the tool. The rejection message alone does not stop a persona
+ * from resending the same broken call until its step budget runs out.
+ */
+export const MAX_CONSECUTIVE_REJECTED_FINDINGS = 2;
+
 /** Validates the model's own account of how its session ended. */
 export const finishSchema = z.object({
   outcome: z.enum(["achieved", "blocked"]),
@@ -830,6 +837,7 @@ async function runWalk(
   const stuckThreshold = giveUpThreshold(traits);
   const deadEndBudget = maxDeadEnds(traits);
   let deadEndStreak = 0;
+  let consecutiveRejectedFindings = 0;
 
   let browser: Browser | undefined;
   let activePage: Page | undefined;
@@ -1001,11 +1009,16 @@ async function runWalk(
       const windowed = trimToWindow(messages, HISTORY_WINDOW);
 
       const modelId = resolveModel();
+      const tools = persona.inputModality === "keyboard" ? keyboardTools : agentTools;
+      const withholdFindings = consecutiveRejectedFindings >= MAX_CONSECUTIVE_REJECTED_FINDINGS;
       const result = await generateText({
         model: anthropic(modelId),
         instructions: cachedInstructions(persona.systemPrompt),
         messages: windowed,
-        tools: persona.inputModality === "keyboard" ? keyboardTools : agentTools,
+        tools,
+        ...(withholdFindings
+          ? { activeTools: (Object.keys(tools) as (keyof typeof tools)[]).filter((name) => name !== "report_finding") }
+          : {}),
         maxOutputTokens: 1024,
         toolChoice: "required",
         // Read only when a tracing subscriber exists (src/telemetry/sentry.ts).
@@ -1063,6 +1076,8 @@ async function runWalk(
         ],
       });
 
+      if (toolName !== "report_finding") consecutiveRejectedFindings = 0;
+
       // Handle report_finding
       if (toolName === "report_finding") {
         // Validate rather than cast. The model does not always fill every field,
@@ -1070,7 +1085,10 @@ async function runWalk(
         // explodes — far from here, after all the expensive work is done.
         const parsed = findingSchema.safeParse(input);
         if (!parsed.success) {
-          rec.rejectedCall(toolName, step);
+          consecutiveRejectedFindings++;
+          const dropped = consecutiveRejectedFindings >= MAX_CONSECUTIVE_REJECTED_FINDINGS;
+          // Field names and zod codes come from our schema, never from the page.
+          rec.rejectedCall(toolName, step, parsed.error.issues.map((i) => `${i.path.join(".")}:${i.code}`));
           messages.push({
             role: "tool",
             content: [
@@ -1082,13 +1100,14 @@ async function runWalk(
                   type: "text" as const,
                   value: `Finding rejected — it was missing required fields (${parsed.error.issues
                     .map((i) => i.path.join("."))
-                    .join(", ")}). Re-report it with every field filled in, or continue browsing.`,
+                    .join(", ")}). ${dropped ? "Do not report it again. Continue toward your goal, or finish." : "Re-report it with every field filled in, or continue browsing."}`,
                 },
               },
             ],
           });
           continue;
         }
+        consecutiveRejectedFindings = 0;
         const f = parsed.data;
         const screenshotPath = path.join(
           screenshotDir,
