@@ -75,6 +75,28 @@ describe("malformed report_finding calls", () => {
     expect([0, 1, 2].map(offered)).toEqual([true, true, true]);
     expect(result.findings).toHaveLength(1);
   });
+
+  it("tells the model whether the field was missing or the wrong type", async () => {
+    generateText.mockResolvedValueOnce(malformed).mockResolvedValueOnce(call("report_finding", {
+      severity: "minor", category: "usability", title: "t", description: "d", recommendation: ["r"],
+    }));
+    await runPersonaAgent("https://example.com", firstTimeVisitor, directory, { runAxe: false });
+    const sent = JSON.stringify((generateText.mock.calls[2]![0] as { messages: unknown }).messages);
+    expect(sent).toContain("recommendation is missing");
+    expect(sent).toContain("recommendation must be type string, not array");
+  });
+
+  it("counts every kind of rejected call, including an unreadable finish", async () => {
+    generateText.mockResolvedValueOnce(malformed)
+      .mockResolvedValueOnce(call("misread", { selector: "Contact" }))
+      .mockResolvedValueOnce(call("wrong_click", { selector: "Contact" }))
+      .mockResolvedValueOnce(call("finish", { outcome: "achieved" }));
+    const rejected: string[] = [];
+    await runPersonaAgent("https://example.com", firstTimeVisitor, directory, {
+      runAxe: false, onRejectedCall: (tool) => { rejected.push(tool); },
+    });
+    expect(rejected).toEqual(["report_finding", "misread", "wrong_click", "finish"]);
+  });
 });
 
 describe("browser conditions are wired into persona runs", () => {

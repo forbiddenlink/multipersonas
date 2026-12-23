@@ -39,6 +39,7 @@ import { parseAriaRef, ariaRefLocator } from "./aria-ref.js";
 import { neutralizeFenceTags, fenceUntrusted } from "../security/untrusted.js";
 import { guardedRoute, assertLandedUrlAllowed } from "../security/redirect-guard.js";
 import { withWalkSpan, withToolSpan, type ToolOutcome, type WalkRecorder } from "./telemetry.js";
+import { findRejection } from "./rejection.js";
 import {
   FINDING_CATEGORIES,
   SEVERITIES,
@@ -708,22 +709,18 @@ export async function executeAction(
       return `Session finished (${input.outcome as string}): ${input.summary as string}`;
     }
     case "misread": {
-      const parsed = misreadSchema.safeParse(input);
-      if (!parsed.success) {
-        return `Misread rejected. It was missing required fields (${parsed.error.issues
-          .map((i) => i.path.join("."))
-          .join(", ")}). Re-record it with every field filled in, or continue browsing.`;
+      const rejection = findRejection(misreadSchema, input);
+      if (rejection) {
+        return `Misread rejected: ${rejection.reason}. Re-record it with every field filled in, or continue browsing.`;
       }
-      return misreadRecordedMessage(parsed.data);
+      return misreadRecordedMessage(misreadSchema.parse(input));
     }
     case "wrong_click": {
-      const parsed = wrongClickSchema.safeParse(input);
-      if (!parsed.success) {
-        return `Wrong click rejected. It was missing required fields (${parsed.error.issues
-          .map((i) => i.path.join("."))
-          .join(", ")}). Re-record it with every field filled in, or continue browsing.`;
+      const rejection = findRejection(wrongClickSchema, input);
+      if (rejection) {
+        return `Wrong click rejected: ${rejection.reason}. Re-record it with every field filled in, or continue browsing.`;
       }
-      return wrongClickRecordedMessage(parsed.data);
+      return wrongClickRecordedMessage(wrongClickSchema.parse(input));
     }
     default:
       return `Unknown action: ${toolName}`;
@@ -802,7 +799,7 @@ export function classifyActionResult(result: string): ToolOutcome {
     (result.startsWith("Navigation to ") && result.includes(" was refused")) ||
     result.startsWith("Direct navigation is disabled")
   ) return "refused";
-  if (result.startsWith("Unknown action:") || /^(Misread|Wrong click) rejected\./.test(result)) return "invalid";
+  if (result.startsWith("Unknown action:") || /^(Misread|Wrong click) rejected:/.test(result)) return "invalid";
   return "ok";
 }
 
@@ -1088,12 +1085,11 @@ async function runWalk(
         // Validate rather than cast. The model does not always fill every field,
         // and an unchecked cast puts `undefined` into the report where it later
         // explodes — far from here, after all the expensive work is done.
-        const parsed = findingSchema.safeParse(input);
-        if (!parsed.success) {
+        const rejection = findRejection(findingSchema, input);
+        if (rejection) {
           consecutiveRejectedFindings++;
           const dropped = consecutiveRejectedFindings >= MAX_CONSECUTIVE_REJECTED_FINDINGS;
-          // Field names and zod codes come from our schema, never from the page.
-          rec.rejectedCall(toolName, step, parsed.error.issues.map((i) => `${i.path.join(".")}:${i.code}`));
+          rec.rejectedCall(toolName, step, rejection);
           guard.onRejectedCall?.(toolName, step);
           messages.push({
             role: "tool",
@@ -1104,9 +1100,7 @@ async function runWalk(
                 toolName,
                 output: {
                   type: "text" as const,
-                  value: `Finding rejected — it was missing required fields (${parsed.error.issues
-                    .map((i) => i.path.join("."))
-                    .join(", ")}). ${dropped ? "Do not report it again. Continue toward your goal, or finish." : "Re-report it with every field filled in, or continue browsing."}`,
+                  value: `Finding rejected: ${rejection.reason}. ${dropped ? "Do not report it again. Continue toward your goal, or finish." : "Re-report it with every field filled in, or continue browsing."}`,
                 },
               },
             ],
@@ -1114,7 +1108,7 @@ async function runWalk(
           continue;
         }
         consecutiveRejectedFindings = 0;
-        const f = parsed.data;
+        const f = findingSchema.parse(input);
         const screenshotPath = path.join(
           screenshotDir,
           `step-${String(step).padStart(3, "0")}.png`
@@ -1164,7 +1158,14 @@ async function runWalk(
         const finish = finishSchema.safeParse(input);
         goalCompleted = finish.success && finish.data.outcome === "achieved";
         rec.end("finished");
-        rec.recordedCall(toolName, step);
+        // The walk still ends, but a finish we could not read is not a clean call.
+        const rejection = findRejection(finishSchema, input);
+        if (rejection) {
+          rec.rejectedCall(toolName, step, rejection);
+          guard.onRejectedCall?.(toolName, step);
+        } else {
+          rec.recordedCall(toolName, step);
+        }
         rec.event("finish", { step, achieved: goalCompleted });
 
         const screenshotPath = path.join(
@@ -1198,7 +1199,14 @@ async function runWalk(
           persona.id, toolName, step,
           () => executeAction(page, toolName, input, scope),
           classifyActionResult,
+          toolName === "misread" ? findRejection(misreadSchema, input)
+            : toolName === "wrong_click" ? findRejection(wrongClickSchema, input)
+              : undefined,
         );
+        if (classifyActionResult(actionResult) === "invalid") {
+          rec.rejectedAction();
+          guard.onRejectedCall?.(toolName, step);
+        }
         const skipped =
           actionResult === TASK_TEXT_REFUSAL ||
           isConfirmPause(actionResult) ||

@@ -14,6 +14,7 @@
 
 import { randomUUID } from "node:crypto";
 import { SpanStatusCode, trace, type Span } from "@opentelemetry/api";
+import type { Rejection } from "./rejection.js";
 
 const tracer = trace.getTracer("personaudit");
 
@@ -35,9 +36,10 @@ export interface WalkRecorder {
   stuckNudge(): void;
   /**
    * A tool call the engine rejected before running it (malformed arguments).
-   * `issues` are "field:code" pairs from our own schema, never argument values.
    */
-  rejectedCall(toolName: string, step: number, issues?: string[]): void;
+  rejectedCall(toolName: string, step: number, rejection?: Rejection): void;
+  /** Count a rejection that already has its span from withToolSpan. */
+  rejectedAction(): void;
   /**
    * A valid tool call the engine handles itself with no page action
    * (report_finding, finish). Without a span these vanish from tool counts:
@@ -124,10 +126,10 @@ export async function withWalkSpan<T>(
   }, async (span: Span) => {
     const totals = newWalkTotals();
     // A tool call with no work to time: the span marks that it happened and how it went.
-    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid", issues: string[] = []): void => {
+    const instantToolSpan = (toolName: string, step: number, outcome: "ok" | "invalid", rejection?: Rejection): void => {
       const s = tracer.startSpan(`execute_tool ${toolName}`, { attributes: toolSpanAttributes(agent.id, toolName, step) });
       s.setAttribute("personaudit.tool.outcome", outcome);
-      if (issues.length) s.setAttribute("personaudit.tool.invalid_fields", issues.join(","));
+      if (rejection) s.setAttributes(rejectionAttributes(rejection));
       if (outcome === "invalid") s.setStatus({ code: SpanStatusCode.ERROR, message: outcome });
       s.end();
     };
@@ -135,10 +137,11 @@ export async function withWalkSpan<T>(
       conversationId,
       modelCall: (info) => { addModelCall(totals, info); },
       stuckNudge: () => { totals.stuckNudges++; },
-      rejectedCall: (toolName, step, issues) => {
+      rejectedCall: (toolName, step, rejection) => {
         totals.rejectedCalls++;
-        instantToolSpan(toolName, step, "invalid", issues);
+        instantToolSpan(toolName, step, "invalid", rejection);
       },
+      rejectedAction: () => { totals.rejectedCalls++; },
       recordedCall: (toolName, step) => { instantToolSpan(toolName, step, "ok"); },
       event: (name, attributes) => { span.addEvent(name, attributes); },
       end: (reason) => { totals.endReason ??= reason; },
@@ -154,6 +157,15 @@ export async function withWalkSpan<T>(
       span.end();
     }
   });
+}
+
+/** Field names and codes come from our schema; shapes are type names. No argument values. */
+function rejectionAttributes(r: Rejection): Record<string, string | number> {
+  return {
+    "personaudit.tool.invalid_fields": r.issues.join(","),
+    "personaudit.tool.received_types": r.received.join(","),
+    "personaudit.tool.unexpected_fields": r.unexpectedFields,
+  };
 }
 
 function toolSpanAttributes(agentId: string, toolName: string, step: number): Record<string, string | number> {
@@ -178,6 +190,7 @@ export async function withToolSpan(
   step: number,
   fn: () => Promise<string>,
   classify: (result: string) => ToolOutcome,
+  rejection?: Rejection,
 ): Promise<string> {
   return tracer.startActiveSpan(`execute_tool ${toolName}`, {
     attributes: toolSpanAttributes(agentId, toolName, step),
@@ -185,6 +198,7 @@ export async function withToolSpan(
     try {
       const result = await fn();
       const outcome = classify(result);
+      if (rejection) span.setAttributes(rejectionAttributes(rejection));
       span.setAttribute("personaudit.tool.outcome", outcome);
       if (outcome === "invalid") span.setStatus({ code: SpanStatusCode.ERROR, message: outcome });
       return result;
