@@ -1,13 +1,34 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <title>Confirm your Personaudit account</title>
-  </head>
-  <body>
-    <h1>Confirm your Personaudit account</h1>
-    <p>Confirm your email address to finish creating your Personaudit account.</p>
-    <p><a href="{{ .ConfirmationURL }}">Confirm email address</a></p>
-    <p>If you didn’t request this, you can ignore this email.</p>
-  </body>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Confirm your Personaudit account</title>
+<style>
+:root{color-scheme:light}
+@media (max-width:480px){.outer{padding:20px 12px!important}.pad{padding-left:22px!important;padding-right:22px!important}h1{font-size:29px!important}.btnw{width:100%!important}.btn a{display:block!important}}
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background-color:#ffffff;-webkit-text-size-adjust:100%;">
+<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">One click finishes creating your Personaudit account.</div>
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+<tr><td class="bg outer" align="center" style="padding:40px 16px;background-color:#ffffff;">
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:520px;">
+<tr><td align="left">
+<table class="card" role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#ffffff;border:2px solid #0a0a0a;border-radius:2px;">
+<tr><td class="pad" style="padding:26px 36px 22px;"><table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0"><tr><td class="ink" style="font:600 22px/32px 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;color:#0a0a0a;">Personaudit</td></tr></table></td></tr>
+<tr><td class="rule" style="padding:0;border-top:2px solid #0a0a0a;font-size:0;line-height:0;"></td></tr>
+<tr><td class="pad" style="padding:32px 36px 32px;"><h1 class="ink" style="margin:0 0 14px;font:700 32px/1.2 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;letter-spacing:-0.01em;color:#0a0a0a;">Confirm your email</h1><p class="ink" style="margin:0 0 26px;font:400 18px/28px 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;color:#0a0a0a;">Confirm this address to finish creating your Personaudit account.</p><table role="presentation" border="0" cellspacing="0" cellpadding="0" class="btnw"><tr><td class="btn" align="center" bgcolor="#1d4ed8" style="border-radius:2px;background-color:#1d4ed8;">
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:16px 30px;font:600 18px/22px 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;color:#ffffff;text-decoration:none;border-radius:2px;">Confirm email address</a></td></tr></table></td></tr>
+<tr><td class="pad rule" style="padding:22px 36px 28px;border-top:2px solid #0a0a0a;"><p class="muted" style="margin:0;font:400 16px/25px 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;color:#404040;">If you did not sign up for Personaudit, ignore this email.</p><p class="muted" style="margin:14px 0 0;font:400 15px/23px 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;color:#404040;">Button not working? Paste this link into your browser:<br>
+<a class="lnk" href="{{ .ConfirmationURL }}" style="color:#1d4ed8;word-break:break-all;">{{ .ConfirmationURL }}</a></p></td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:18px 0 0;text-align:center;"><a class="muted" href="https://personaudit.com" style="font:400 13px/20px 'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;color:#404040;text-decoration:none;">personaudit.com</a></td></tr>
+</table>
+</td></tr>
+</table>
+</body>
 </html>
