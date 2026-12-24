@@ -44,7 +44,7 @@ describe("session refresh responses", () => {
 describe("proxy matcher", () => {
   const matches = (path: string): boolean => new RegExp(`^${config.matcher[0]!}$`).test(path);
 
-  it.each(["/api/stripe/webhook", "/api/health", "/monitoring", "/monitoring/envelope"])("skips %s", (path) => {
+  it.each(["/api/stripe/webhook", "/api/resend/webhook", "/api/health", "/monitoring", "/monitoring/envelope"])("skips %s", (path) => {
     expect(matches(path)).toBe(false);
   });
 
