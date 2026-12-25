@@ -2,9 +2,7 @@
 
 **2026-11-03 update: the colour, type and hero layers below changed to "accessibility as the
 aesthetic".** Pure `#0a0a0a` on `#ffffff` (AAA), one accent `#1d4ed8`, a 3px focus ring on every
-focusable element, and Atkinson Hyperlegible Next for display and body. Where an older section
-below still says manila, Newsreader, IBM Plex, the highlighter pass or a rotated stamp, the
-code wins: `globals.css` and `layout.tsx` are current. The case-file devices that survive are
+focusable element, Archivo condensed for display and Atkinson Hyperlegible Next for body. The case-file devices that survive are
 exhibit tabs, Bates serials and the `.sheet` (now a 2px black frame, no shadow).
 
 The token layer lives in `src/app/globals.css` and the fonts in `src/app/layout.tsx`. If this
@@ -23,21 +21,15 @@ traversal, AI agent visitor, Maria), with a huge sample letter grade under it, c
 engine's own scorer. It is labelled "Example page, sample grade" and is not a disability
 simulator: the AI agent visitor reads a text outline, it is not a screen reader.
 
-## Idea (earlier, 2026-09-26: Evidence Dossier)
-
-The product sells evidence an agency hands to a client. So the brand was the **case file**:
-warm manila desk, near-white sheets of paper, blue-black ink, a redline annotator, a
-highlighter, a rubber stamp.
-
 ## Tokens (use names, never raw values)
 
 | Role | Token | Notes |
 |---|---|---|
-| Desk (page) | `--background` / `bg-background` | warm manila |
-| Sheet (surface) | `--card` / `bg-card`, `.sheet` | near-white paper + `--shadow-sheet` |
-| Ink | `--foreground` | blue-black |
-| Secondary ink | `--muted-foreground` | ≥ 6.4:1 on desk; never use `/60` opacities on text |
-| CTA + links | `--primary` (ink blue) | one filled primary per view |
+| Desk (page) | `--background` / `bg-background` | white; near-black in dark |
+| Sheet (surface) | `--card` / `bg-card`, `.sheet` | same as the page, framed by a 2px `--border` |
+| Ink | `--foreground` | `#0a0a0a`; white in dark |
+| Secondary ink | `--muted-foreground` | 10.4:1 on white; never use `/60` opacities on text |
+| CTA + links | `--primary` (`#1d4ed8`; `#8aadff` in dark) | one filled primary per view |
 | Annotation | `--redline` / `text-[var(--redline)]` | margin notes, stamps, "net new", critical |
 | Highlighter | `--highlight`, `.mark` | marks the evidence phrase inside prose |
 | Rules | `--border` | hairlines; `border-foreground` 2px for document heads |
@@ -48,12 +40,11 @@ No gradients, no glow, no glassmorphism, no drop shadows except `.sheet`.
 
 ## Type
 
-- **Display: Newsreader** (`.display` class, or `font-serif`). Weight 500, tracking −0.022em,
-  upright only. **Never italic headings.** Home H1 `clamp(2.5rem,4.6vw,3.9rem)`, other H1s
+- **Display: Archivo**, condensed to 75% at weight 800 (`.display` class). Upright only. **Never italic headings.** Home H1 `clamp(2.5rem,4.6vw,3.9rem)`, other H1s
   `clamp(2.2rem,4.6vw,3.5rem)`, H2 `clamp(1.9rem,3.4vw,2.6rem)`, leading ~1.05.
-- **UI + copy: IBM Plex Sans** (`font-sans`, default). Body 16–18px, `leading-relaxed`,
+- **UI + copy: Atkinson Hyperlegible Next** (`font-sans`, default). Body 16–18px, `leading-relaxed`,
   measure ≤ 65ch (`max-w-xl`/`max-w-2xl`).
-- **Evidence: IBM Plex Mono** (`font-mono`). Rule IDs, WCAG codes, file numbers, counts,
+- **Evidence: Atkinson Hyperlegible Mono** (`font-mono`). Rule IDs, WCAG codes, file numbers, counts,
   commands, tables of numbers (`tabular-nums`).
 - **Section opener:** an exhibit tab (`<ExhibitHead>`, see Signature moves), never a bare
   `.label-mono` eyebrow. `.label-mono` stays for field labels, table heads, and the one

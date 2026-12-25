@@ -20,11 +20,11 @@ export function generateMetadata(): Metadata {
   return {
     alternates: { canonical: "/pricing" },
     title: soloOpen
-      ? `Pricing: persona runs from $${PLANS.solo.monthlyUsd}, free CLI`
-      : "Pricing: free CLI, persona runs not open yet",
+      ? `Pricing: free grade, plans from $${PLANS.solo.monthlyUsd}`
+      : "Pricing: free grade and CLI, paid plans not open yet",
     description: soloOpen
-      ? `Persona runs show where visitors get stuck, with the screenshot and their own words. They start at $${PLANS.solo.monthlyUsd}/month with hosted projects and scheduled re-scans. The keyless CLI and CI accessibility gate are free forever. Agency founding access adds white-label reports.`
-      : "Persona runs show where visitors get stuck, with the screenshot and their own words. They are not open for purchase yet. The keyless CLI and CI accessibility gate are free forever.",
+      ? `Grade any public site free, with no account. Plans from $${PLANS.solo.monthlyUsd}/month add scan history, scheduled re-scans, and AI visitors that try a task. The CLI and CI accessibility gate are free forever. Agency founding access adds white-label reports.`
+      : "Grade any public site free, with no account. The CLI and CI accessibility gate are free forever. Paid plans with AI visitor runs are not open for purchase yet.",
   };
 }
 
@@ -209,16 +209,15 @@ export default function PricingPage() {
             <div className="grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-16">
               <div className="min-w-0">
                 <h1 className="display max-w-2xl text-[clamp(2.2rem,4.6vw,3.5rem)] leading-[1.05]">
-                  Persona runs show where visitors get stuck. The scan under them{" "}
-                  <span className="mark-sweep">is free.</span>
+                  Grade a site free. Pay to{" "}
+                  <span className="mark-sweep">keep checking it.</span>
                 </h1>
                 <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                  On Solo and up, AI personas browse your site toward a goal and show you the
-                  screenshot and their own words where they stall. The evidence under that is free:
-                  the CLI runs axe-core, a widely used open-source accessibility engine that Google
-                  Lighthouse also uses, at every state it reaches, including behind a login, with
-                  no API key and no account. You pay for persona runs, history, and reports a
-                  client can read, not for the scan itself.
+                  Grade any public site with no account. The CLI is free too, and it scans behind a
+                  login on your own machine. Both run axe-core, the open-source accessibility engine
+                  Google Lighthouse also uses. Paid plans add scan history, scheduled re-scans, AI
+                  visitors that try a task and show you where they stall, and reports a client can
+                  read.
                 </p>
                 <Link href="/grade" className={`${PRIMARY_CTA} mt-8`}>
                   Grade a site free
@@ -451,7 +450,7 @@ export default function PricingPage() {
                 Agency founding access is $199 a month, no sales call.
               </p>
             </div>
-            <div className="sheet min-w-0 p-6 sm:p-8">
+            <div className="sheet min-w-0 self-start p-6 sm:p-8">
               <p className="label-mono">Free tools, and where they stop</p>
               <p className="mt-3 max-w-md font-serif text-[1.0625rem] leading-relaxed">
                 WAVE, Lighthouse CI, and pa11y-ci are free and worth running. Personaudit keys each
