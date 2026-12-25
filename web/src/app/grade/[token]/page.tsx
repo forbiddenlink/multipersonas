@@ -20,6 +20,8 @@ import { GradeFindingRow } from "@/components/dossier/grade-finding-row";
 import { GradeShare } from "@/components/grade-share";
 import { GradeArrival, GRADE_HEADING_ID } from "@/components/grade-arrival";
 import { hostOf, regradePath } from "@/lib/grade-share";
+import { compareScans, previousGradeToken, type GradeComparison } from "@/lib/grade-compare";
+import { GradeComparisonBlock } from "@/components/grade-comparison";
 import { displayPath } from "@/lib/format";
 import { scannedAtUtc } from "@/lib/grade-cover";
 import { RATE_LIMITS } from "@/lib/limits";
@@ -75,10 +77,13 @@ export async function generateMetadata({
 
 export default async function GradeResultPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 }) {
-  const { token } = await params;
+  const [{ token }, { from }] = await Promise.all([params, searchParams]);
+  const previousToken = previousGradeToken(from);
   const supabase = await createClient();
   const [scan, { data: auth }] = await Promise.all([
     getGraderScan(token),
@@ -93,6 +98,10 @@ export default async function GradeResultPage({
     scan.status === "completed" && scan.report ? (scan.report as unknown as GradeReport) : null;
   // Optional AI-visitor walk (worker flag GRADE_PERSONA_ENABLED). Null unless one was planned.
   const persona = completedReport ? await getGradePersona(scan.job_id) : null;
+  // A broken or deleted earlier grade must never take the finished result down with it.
+  const previous =
+    completedReport && previousToken ? await getGraderScan(previousToken).catch(() => null) : null;
+  const comparison = compareScans(previous, scan);
   const reportTime = scan.completedAt ?? scan.created_at;
   const timeLabel = scan.completedAt ? "Completed" : "Requested";
 
@@ -141,7 +150,7 @@ export default async function GradeResultPage({
                 {(scan.status === "queued" || scan.status === "running") && (
                   // Soft-refreshes in place (router.refresh) instead of a <meta refresh>
                   // full-page reload, which reset reading position every 5s (WCAG 2.2.1 F5).
-                  <GradePoll token={token} status={scan.status} />
+                  <GradePoll token={token} from={previousToken} status={scan.status} />
                 )}
 
                 {scan.status === "failed" && (
@@ -151,7 +160,7 @@ export default async function GradeResultPage({
                       {scan.error || "Something went wrong while scanning this URL."}
                     </p>
                     <Link
-                      href={regradePath(scan.entry_url)}
+                      href={regradePath(scan.entry_url, previousToken ?? undefined)}
                       className={buttonVariants({ variant: "outline", size: "lg", className: "mt-5" })}
                     >
                       Try this URL again
@@ -169,6 +178,7 @@ export default async function GradeResultPage({
                     completedAt={scan.completedAt}
                     report={completedReport}
                     persona={persona}
+                    comparison={comparison && previousToken ? { data: comparison, previousToken } : null}
                   />
                 )}
               </div>
@@ -195,6 +205,7 @@ function GradeReportView({
   completedAt,
   report,
   persona,
+  comparison,
 }: {
   token: string;
   host: string;
@@ -204,6 +215,7 @@ function GradeReportView({
   completedAt: string | null;
   report: GradeReport;
   persona: LoadedGradePersona | null;
+  comparison: { data: GradeComparison; previousToken: string } | null;
 }) {
   const fixFirstIds = new Set(rankFixFirst(report.rules).map((i) => i.ruleId));
   const retestMinutes = RATE_LIMITS.grade.windowSeconds / 60;
@@ -216,6 +228,10 @@ function GradeReportView({
         <GradeCoverageNote needsReview={report.needsReview} />
       </header>
 
+      {comparison ? (
+        <GradeComparisonBlock comparison={comparison.data} previousToken={comparison.previousToken} />
+      ) : null}
+
       <GradeCoverage report={report} />
 
       <GradeFixFirst rules={report.rules} pagesScanned={report.pagesScanned} />
@@ -223,12 +239,12 @@ function GradeReportView({
       <div className="grade-print-hide space-y-5">
         <GradeShare token={token} host={host} grade={report.grade} />
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Fixed something? Grade the same URL again. This link keeps showing this result, so the
-          new grade gets its own link. Free grades are limited to {RATE_LIMITS.grade.max} every{" "}
+          Fixed something? Grade the site again to see what changed. The new grade gets its own
+          link, and this one keeps showing this result. Free grades are limited to {RATE_LIMITS.grade.max} every{" "}
           {retestMinutes} minutes.
         </p>
         <nav aria-label="After this grade" className="flex flex-wrap gap-x-5">
-          <Link href={regradePath(entryUrl)} className="text-link inline-flex min-h-11 items-center text-sm">
+          <Link href={regradePath(entryUrl, token)} className="text-link inline-flex min-h-11 items-center text-sm">
             Re-grade this site
           </Link>
           <Link href="/grade" className="text-link inline-flex min-h-11 items-center text-sm">

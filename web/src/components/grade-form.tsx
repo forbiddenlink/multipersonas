@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { safeAnalyticsHost, trackProductEvent } from "@/lib/analytics";
 import { GradeEmailField } from "@/components/grade-email-field";
 import { normalizeGradeEmail } from "@/lib/grade-email";
+import { gradeResultPath, previousGradeToken } from "@/lib/grade-compare";
 import { rememberGradeEmailRequest, rememberGradeToken } from "@/lib/grade-tokens";
 import { normalizeGradeInput, prefillFromSearch } from "@/lib/grade-url";
 
@@ -181,13 +182,15 @@ export function GradeForm() {
         });
       }
       rememberGradeToken(token);
-      router.push(`/grade/${token}`);
+      const from = previousGradeToken(new URLSearchParams(window.location.search).get("from"));
+      router.push(gradeResultPath(token, from));
     } catch (err) {
       resetTurnstile();
       setError(
-        err instanceof Error
+        // fetch rejects with a TypeError ("Failed to fetch") when the request never got through.
+        err instanceof Error && !(err instanceof TypeError)
           ? err.message
-          : "Failed to connect to the server. Please try again.",
+          : "We couldn't reach Personaudit. Check your connection and try again.",
       );
       trackProductEvent("grade_submit_rejected", { reason: "network_error" });
     } finally {

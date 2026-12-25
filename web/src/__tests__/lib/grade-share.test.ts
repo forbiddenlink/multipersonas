@@ -34,6 +34,7 @@ describe("grade share helpers", () => {
     expect(hostOf("https://example.com/x")).toBe("example.com");
     expect(hostOf("nonsense")).toBe("nonsense");
     expect(regradePath("https://example.com/a?b=1")).toBe("/grade?url=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1");
+    expect(regradePath("https://example.com", "abc")).toBe("/grade?url=https%3A%2F%2Fexample.com&from=abc");
   });
 
   it("links the Deque rule docs for the engine version in use", () => {
