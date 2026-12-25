@@ -27,6 +27,11 @@ export const CHANGELOG_PR_BASE = "https://github.com/forbiddenlink/multipersonas
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-25",
+    text: "Grade a site again from its result and see what is fixed, what is new and what is still open. The homepage now shows an example report.",
+    pr: 331,
+  },
+  {
     date: "2026-12-17",
     text: "The new ai-readiness command checks robots.txt, sitemaps, llms.txt, structured data, and server-rendered content.",
     pr: 307,

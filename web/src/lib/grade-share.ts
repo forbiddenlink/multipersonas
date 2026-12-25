@@ -25,9 +25,13 @@ export function xShareUrl(text: string, resultUrl: string): string {
   return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(resultUrl)}`;
 }
 
-/** Path to the grade form prefilled with a URL for a re-grade. */
-export function regradePath(entryUrl: string): string {
-  return `/grade?url=${encodeURIComponent(entryUrl)}`;
+/**
+ * Path to the grade form prefilled with a URL for a re-grade. Pass the finished grade's token
+ * and the new result shows what changed since it.
+ */
+export function regradePath(entryUrl: string, fromToken?: string): string {
+  const path = `/grade?url=${encodeURIComponent(entryUrl)}`;
+  return fromToken ? `${path}&from=${encodeURIComponent(fromToken)}` : path;
 }
 
 /**

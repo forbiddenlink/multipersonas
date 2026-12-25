@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { gradeResultPath } from "@/lib/grade-compare";
 
 // Shown only while a grade is still running, so it stays out of the result page's first load.
 const GradeEmailCapture = dynamic(
@@ -33,9 +34,12 @@ const POLL_DEADLINE_MS = 10 * 60 * 1000;
  */
 export function GradePoll({
   token,
+  from = null,
   status = "queued",
 }: {
   token: string;
+  /** The earlier grade this one re-tests, kept in the address so the result can compare. */
+  from?: string | null;
   status?: "queued" | "running";
 }) {
   const router = useRouter();
@@ -61,7 +65,7 @@ export function GradePoll({
         <p className="redline-note">Taking longer than expected</p>
         <p className="mt-2 leading-relaxed text-muted-foreground">
           The scan may still finish, or{" "}
-          <Link href={`/grade/${token}`} className="text-link">
+          <Link href={gradeResultPath(token, from)} className="text-link">
             refresh now
           </Link>
           , or{" "}
@@ -124,7 +128,7 @@ export function GradePoll({
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-4">
           <p className="font-mono text-sm text-muted-foreground">
             {paused ? "Auto-refresh paused" : "Updates automatically"}, or{" "}
-            <Link href={`/grade/${token}`} className="text-link">
+            <Link href={gradeResultPath(token, from)} className="text-link">
               refresh now
             </Link>
           </p>

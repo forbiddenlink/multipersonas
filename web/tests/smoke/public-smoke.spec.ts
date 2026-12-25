@@ -161,7 +161,7 @@ for (const route of ["/pricing", "/for-agencies", "/grade", "/docs", "/guides/wc
 test("the home page leads from the grade form to the sample report", async ({ page }) => {
   await page.goto("/", { waitUntil: "load" });
   await expect(page.getByRole("heading", { level: 1 })).toContainText("free accessibility grade");
-  await expect(page.getByRole("link", { name: "Read the sample report" })).toHaveAttribute("href", "/sample-report");
+  await expect(page.getByRole("link", { name: "Read a full sample report" })).toHaveAttribute("href", "/sample-report");
   await expect(page.getByRole("link", { name: "Explore a recorded example" })).toHaveAttribute("href", "/method#persona-demo");
 });
 

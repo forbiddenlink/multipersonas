@@ -130,6 +130,15 @@ function PageChrome({ children, narrow = false }: { children: React.ReactNode; n
   );
 }
 
+/** The example page at its normal width, for use outside the lineup. */
+export function ExamplePageView() {
+  return (
+    <PageChrome>
+      <ExampleForm />
+    </PageChrome>
+  );
+}
+
 function View({ kind }: { kind: ViewKind }) {
   if (kind === "outline") {
     return <Outline />;
@@ -159,7 +168,14 @@ function View({ kind }: { kind: ViewKind }) {
  * page; it is not a screen reader, and nothing here claims what a person using one hears.
  * Below `lg` the panels scroll sideways inside a named, focusable region.
  */
-export function PersonaLineup({ className = "" }: { className?: string }) {
+export function PersonaLineup({
+  className = "",
+  showGrade = true,
+}: {
+  className?: string;
+  /** Off where the page already shows the example's grade: the lineup is then the four views only. */
+  showGrade?: boolean;
+}) {
   const finding = SAMPLE_PANE_PAGE.findings[0];
   const grade = exampleGrade();
   const cap = grade.cappedBy;
@@ -167,7 +183,7 @@ export function PersonaLineup({ className = "" }: { className?: string }) {
   return (
     <figure className={className} aria-labelledby="lineup-caption">
       <figcaption id="lineup-caption" className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <span className="text-xl font-extrabold">Example page, sample grade</span>
+        <span className="text-xl font-extrabold">{showGrade ? "Example page, sample grade" : "The same page, four ways"}</span>
         <span className="text-base text-muted-foreground">
           One small page, four personas. Not a scan of a real site.
         </span>
@@ -201,16 +217,19 @@ export function PersonaLineup({ className = "" }: { className?: string }) {
                   <View kind={view.kind} />
                 </div>
                 <p className="sr-only">{view.alt}</p>
-                <div className="mt-auto flex flex-wrap items-center gap-2 border-t-2 border-foreground px-3 py-2">
-                  <SeverityChip severity={finding.severity} ruleId={finding.wcag} />
-                  <span className="font-mono text-sm font-bold tabular-nums">1 issue</span>
-                </div>
+                {showGrade ? (
+                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t-2 border-foreground px-3 py-2">
+                    <SeverityChip severity={finding.severity} ruleId={finding.wcag} />
+                    <span className="font-mono text-sm font-bold tabular-nums">1 issue</span>
+                  </div>
+                ) : null}
               </li>
             );
           })}
         </ul>
       </div>
 
+      {showGrade ? (
       <div className="mt-4 grid items-center gap-x-10 gap-y-4 border-[3px] border-foreground bg-foreground text-background sm:grid-cols-[auto_minmax(0,1fr)]">
         <p className="sr-only">Sample grade: {grade.grade}</p>
         <span
@@ -229,6 +248,7 @@ export function PersonaLineup({ className = "" }: { className?: string }) {
           <p className="max-w-xl leading-relaxed">{SAMPLE_PANE_PAGE.findingNote}</p>
         </div>
       </div>
+      ) : null}
     </figure>
   );
 }

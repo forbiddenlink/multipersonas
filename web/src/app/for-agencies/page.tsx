@@ -204,6 +204,7 @@ export default function ForAgenciesPage() {
               </h2>
               <p className="max-w-xl text-[1.0625rem] leading-relaxed text-muted-foreground lg:justify-self-end">
                 Every client site becomes a project: scans, baseline, and history in one place.
+                The price is flat, so the tenth client costs the same as the first.
                 Scheduled re-scans run on the cadence you set, and each retest compares new,
                 cleared, and still-open findings against the last run.
               </p>
@@ -361,9 +362,9 @@ export default function ForAgenciesPage() {
                   : "Help shape the agency workspace."}
               </h2>
               <p className="mt-5 max-w-md leading-relaxed text-muted-foreground">
-                Keep every client project, its baseline, and its retests in one workspace.
-                Schedule re-scans, review new and cleared findings, and export the report under
-                your own name.
+                One flat price covers every client you add, with no per-client charge.
+                Schedule re-scans, show what was fixed since the last one, and send the report
+                under your own name.
               </p>
               <div className="mt-6 grid gap-6 border-t border-border pt-5 sm:grid-cols-2">
                 <div className="min-w-0">

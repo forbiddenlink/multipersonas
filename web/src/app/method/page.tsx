@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AXE_CORE_VERSION } from "@/lib/scan-engine";
 import { MarketingShell } from "@/components/marketing-shell";
 import { ContentArticle } from "@/components/dossier/content-article";
 import { ReplayRecorder } from "@/components/home/replay-recorder";
@@ -11,11 +12,6 @@ export const metadata: Metadata = {
   description:
     "How Personaudit tests, what each experiment measured (including the null and negative results), and what it does not claim.",
 };
-
-// axe-core 4.13.0 is the version resolved in pnpm-lock.yaml for this workspace
-// (transitive via @axe-core/playwright). Same constant as sample-report/page.tsx; keep
-// both in sync with the lockfile if the engine's axe-core dependency moves.
-const AXE_VERSION = "4.13.0";
 
 const EXPERIMENTS_URL = "https://github.com/forbiddenlink/multipersonas/tree/main/experiments";
 
@@ -55,7 +51,7 @@ export default function MethodPage() {
 
         <h2 id="engine">The scan engine</h2>
         <p>
-          Accessibility findings come from axe-core {AXE_VERSION}, run through Playwright. The
+          Accessibility findings come from axe-core {AXE_CORE_VERSION}, run through Playwright. The
           scan makes no model calls, so the same page state produces the same findings every
           time.
         </p>

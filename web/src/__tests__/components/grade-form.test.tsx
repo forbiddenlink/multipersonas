@@ -71,6 +71,34 @@ describe("GradeForm", () => {
     expect(push).toHaveBeenCalledWith(`/grade/${token}`);
   });
 
+  it("explains a dropped connection instead of showing the browser's own error", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+
+    render(<GradeForm />);
+    fireEvent.change(screen.getByLabelText("Public website URL"), { target: { value: "example.com" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Check your connection and try again.");
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
+  it("carries the earlier grade through a re-grade so the result can compare them", async () => {
+    const before = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const token = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    window.history.pushState({}, "", `/grade?url=https%3A%2F%2Fexample.com%2F&from=${before}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ token })));
+
+    render(<GradeForm />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
+    });
+
+    expect(push).toHaveBeenCalledWith(`/grade/${token}?from=${before}`);
+    window.history.pushState({}, "", "/");
+  });
+
   it("prefills the field from ?url= for a re-grade", async () => {
     window.history.pushState({}, "", "/grade?url=https%3A%2F%2Fexample.com%2Fa");
     render(<GradeForm />);
