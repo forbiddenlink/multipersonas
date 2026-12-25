@@ -293,6 +293,11 @@ Expected production env names (presence only; never print values):
   Unset means the worker does not call the web app and the daily sweep delivers instead.
   The web app also needs `RESEND_API_KEY` and `SCAN_EMAIL_FROM`, and migration
   `20261016090000_grade_email_requests` applied; without either the field stays hidden.
+- `RESEND_WEBHOOK_SECRET` on Vercel (Production) lets `/api/resend/webhook` stop scan emails to
+  addresses that bounced or reported spam. The Resend plan allows five webhooks per account, so
+  Personaudit has none of its own: HireReady's webhook forwards our events unchanged
+  (forbiddenlink/hire-ready, `src/app/api/webhooks/resend/route.ts`). Use that webhook's signing
+  secret here, and change it in both apps together.
 - Optional spend and abuse controls on Vercel (`web/src/lib/limits.ts`):
   `AUDIT_DAILY_CALL_CAP` (global daily model-call ceiling, default 5000),
   `AUDIT_CALLER_DAILY_CALL_CAP` (per-caller ceiling, default 250), and `AUDIT_KILL_SWITCH`

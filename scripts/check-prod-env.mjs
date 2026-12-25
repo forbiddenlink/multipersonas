@@ -129,6 +129,12 @@ if (!hasPostHogKey && prod) {
   warnings.push("PostHog is not configured; product analytics are disabled");
 }
 
+if (present("RESEND_API_KEY") && present("SCAN_EMAIL_FROM") && !present("RESEND_WEBHOOK_SECRET")) {
+  warnings.push(
+    "RESEND_WEBHOOK_SECRET is not set; scan emails keep going to addresses that bounced or reported spam",
+  );
+}
+
 if (present("NEXT_PUBLIC_FOUNDING_CHECKOUT_URL")) {
   requireHttpsUrl("NEXT_PUBLIC_FOUNDING_CHECKOUT_URL");
   hostAllowed("NEXT_PUBLIC_FOUNDING_CHECKOUT_URL", ["buy.stripe.com"]);
