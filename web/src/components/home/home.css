@@ -10,15 +10,14 @@
  * state listed.
  */
 .pa-home {
-  --pa-ink: #0a0a0a;
+  --pa-ink: var(--foreground);
   --pa-yellow: #ffd60a;
   --pa-steel: #1c2430;
-  --pa-hair: #d4d4d4;
-  --pa-muted: #525252;
+  --pa-hair: var(--border);
+  --pa-muted: var(--muted-foreground);
   --pa-blue: #1d4ed8;
   --pa-red: #b91c1c;
-  --muted-foreground: var(--pa-muted);
-  background: #fff;
+  background: var(--background);
   color: var(--pa-ink);
 }
 
@@ -52,7 +51,7 @@
 
 /* Focus ring: blue on white and yellow, white on steel and ink. */
 .pa-home :focus-visible {
-  outline: 3px solid var(--pa-blue);
+  outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
 .pa-home .pa-steel :focus-visible,
@@ -67,18 +66,18 @@
   align-items: center;
   justify-content: center;
   border-radius: 2px;
-  background: var(--pa-blue);
+  background: var(--primary);
   padding: 0.5rem 1.5rem;
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
-  color: #fff;
+  color: var(--primary-foreground);
   text-decoration: none;
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.2);
   transition: background-color 150ms;
 }
 .pa-btn:hover {
-  background: #1a44bd;
+  background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
 }
 .pa-btn-sm {
   min-height: 2.75rem;
@@ -89,7 +88,7 @@
 /* ---------------------------------------------------------------- nav */
 .pa-nav {
   border-bottom: 1px solid var(--pa-hair);
-  background: #fff;
+  background: var(--background);
 }
 
 /* --------------------------------------------------------------- hero */

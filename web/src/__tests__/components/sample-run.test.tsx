@@ -45,7 +45,8 @@ describe("persona-first copy keeps the product's hard lines", () => {
   it("leads with the free grade and links to the report and recorded evidence", () => {
     const home = read("src/app/page.tsx");
     expect(home).toMatch(/Get a free accessibility grade for your site\./);
-    expect(home).toContain('href="/sample-report"');
+    expect(home).toContain("<ReportPreview />");
+    expect(read("src/components/home/report-preview.tsx")).toContain('href="/sample-report"');
     expect(home).toContain('href="/method#persona-demo"');
     expect(home).not.toMatch(/<ReplayRecorder|<SampleStuckMoment|<SampleRunLedger/);
     const method = read("src/app/method/page.tsx");

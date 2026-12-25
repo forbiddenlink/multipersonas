@@ -78,14 +78,23 @@ export function outlineLines(): { text: string; fault: boolean }[] {
  */
 const EXAMPLE_PASSED_CHECKS = 40;
 
-export function exampleGrade(): GradeReport {
+function gradeExample(fixed: boolean): GradeReport {
   const fault = SAMPLE_VERDICTS[0];
   const page: PageAxe = {
     url: `https://${EXAMPLE_PAGE.host}${EXAMPLE_PAGE.path}`,
-    violationsByImpact: { critical: 1, serious: 0, moderate: 0, minor: 0 },
-    passCount: EXAMPLE_PASSED_CHECKS,
-    wcagAAViolations: 1,
-    rules: [{ id: fault.ruleId, impact: "critical", nodes: 1, help: fault.help, wcagAA: true }],
+    violationsByImpact: { critical: fixed ? 0 : 1, serious: 0, moderate: 0, minor: 0 },
+    passCount: EXAMPLE_PASSED_CHECKS + (fixed ? 1 : 0),
+    wcagAAViolations: fixed ? 0 : 1,
+    rules: fixed ? [] : [{ id: fault.ruleId, impact: "critical", nodes: 1, help: fault.help, wcagAA: true }],
   };
   return computeGrade([page]);
+}
+
+export function exampleGrade(): GradeReport {
+  return gradeExample(false);
+}
+
+/** The same page once the unnamed button has a name. */
+export function exampleGradeAfterFix(): GradeReport {
+  return gradeExample(true);
 }
