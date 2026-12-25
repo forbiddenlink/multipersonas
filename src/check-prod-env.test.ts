@@ -42,3 +42,23 @@ describe("founding checkout configuration", () => {
     expect(result.stderr).toContain("STRIPE_WEBHOOK_SECRET is required");
   });
 });
+
+describe("scan email configuration", () => {
+  const emailEnv = { RESEND_API_KEY: "synthetic-resend-key", SCAN_EMAIL_FROM: "scans@example.test" };
+
+  it("warns, without failing, when emails are on but bounces are not handled", () => {
+    const result = check(emailEnv);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain("RESEND_WEBHOOK_SECRET is not set");
+    expect(result.stderr).not.toContain("synthetic-resend-key");
+  });
+
+  it("does not warn when the webhook secret is set", () => {
+    const result = check({ ...emailEnv, RESEND_WEBHOOK_SECRET: "synthetic-signing-secret" });
+    expect(result.stderr).not.toContain("RESEND_WEBHOOK_SECRET");
+  });
+
+  it("does not warn when emails are off", () => {
+    expect(check({}).stderr).not.toContain("RESEND_WEBHOOK_SECRET");
+  });
+});
