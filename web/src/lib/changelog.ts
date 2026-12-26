@@ -32,6 +32,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     pr: 331,
   },
   {
+    date: "2026-12-23",
+    text: "When a persona submits a malformed finding, it is now told what was wrong so it can correct it, and a recommendation written into the description is recovered instead of losing the finding.",
+    pr: 328,
+  },
+  {
     date: "2026-12-17",
     text: "The new ai-readiness command checks robots.txt, sitemaps, llms.txt, structured data, and server-rendered content.",
     pr: 307,
