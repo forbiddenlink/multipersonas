@@ -77,3 +77,40 @@ describe("visibleText", () => {
     expect(visibleText(`<script>var a = "<!--";</script><p data-x="<script>">Hello</p><svg/><p>world</p>`)).toBe("Hello world");
   });
 });
+
+describe("markup the page does not use", () => {
+  const LD = `<script type="application/ld+json">{"@type":"WebSite"}</script>`;
+  it.each([
+    ["a comment", "<!--", "-->"],
+    ["a template", "<template>", "</template>"],
+    ["a script string", "<script>const s = '", "'</script>"],
+  ])("does not count a description or canonical inside %s", (_name, open, close) => {
+    const h = extractHead(`<head>${open}<meta name="description" content="Old"><link rel="canonical" href="/old">${close}</head>`);
+    expect(h).toEqual({ title: "", description: "", canonical: "" });
+  });
+
+  it("does not count commented-out JSON-LD, and still reads the live block", () => {
+    expect(extractJsonLd(`<!-- ${LD} -->`).blocks).toBe(0);
+    expect(extractJsonLd(`<!-- ${LD} -->${LD}`)).toMatchObject({ blocks: 1, types: ["WebSite"] });
+  });
+});
+
+describe("large broken pages", () => {
+  // 1 MB is the fetch cap. The old patterns took over a minute on some of these.
+  it.each([
+    "<meta ", "<link ", "<script ", "<head ", "<head>", "<title>", "<title></title ", "<!", "<!--", "<svg>",
+    "<a x=\"", "<a =' ", "</", "<", "&#", "x", "<a x",
+  ])("reads 1 MB of repeated %j quickly", (unit) => {
+    const html = unit.repeat(Math.ceil(1_000_000 / unit.length));
+    const start = performance.now();
+    extractHead(html);
+    extractJsonLd(html);
+    visibleText(html);
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
+  it("reads one tag that fills the whole page", () => {
+    expect(visibleText(`<p>Hello</p><a ${"x".repeat(1_000_000)}`)).toBe("Hello");
+    expect(visibleText(`<p>Hello</p><a ${"x".repeat(1_000_000)}>there</a>`)).toBe("Hello there");
+  });
+});

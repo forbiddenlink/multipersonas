@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         eyebrow="Privacy policy"
         title="What we collect, and what we don't do"
         mark="what we don't do"
-        lastReviewed="23 September 2026"
+        lastReviewed="25 December 2026"
         toc={[
           { id: "collect", label: "What we collect" },
           { id: "subprocessors", label: "Subprocessors" },
@@ -76,7 +76,18 @@ export default function PrivacyPage() {
           </li>
           <li><strong>Resend</strong>: delivers the emails you ask for, such as a grade result or a scheduled scan summary.</li>
           <li><strong>Cloudflare Turnstile</strong>: abuse prevention when configured.</li>
-          <li><strong>Vercel</strong>: web hosting and delivery.</li>
+          <li>
+            <strong>Vercel</strong>: web hosting and delivery, plus Vercel Web Analytics, which
+            counts page views. It can record the page address, referring site, approximate
+            location, device type, operating system, and browser. It uses no third-party cookies,
+            identifies a visitor by a hash of the request, and discards the visitor session after
+            24 hours. We remove query strings from page addresses and do not send views of shared
+            report or grade result links. See{" "}
+            <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-link">
+              Vercel&apos;s analytics privacy page
+            </a>
+            .
+          </li>
           <li><strong>Railway</strong>: the worker that runs browser audits.</li>
           <li><strong>Sentry</strong>: error monitoring (active only when configured); we scrub personal data from error reports.</li>
           <li>
