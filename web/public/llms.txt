@@ -57,6 +57,7 @@ client-facing report.
 - [Common accessibility issues](https://personaudit.com/guides/common-accessibility-issues)
 - [Screen reader testing](https://personaudit.com/guides/screen-reader-testing)
 - [Accessibility deadlines](https://personaudit.com/guides/accessibility-deadlines)
+- [137 local business websites, graded](https://personaudit.com/guides/small-business-accessibility): automated check results, December 2026
 
 ## Optional
 

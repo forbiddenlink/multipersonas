@@ -64,6 +64,7 @@ const GUIDES = [
   "/guides/screen-reader-testing",
   "/guides/ci-accessibility-gate",
   "/guides/accessibility-deadlines",
+  "/guides/small-business-accessibility",
 ];
 for (const route of [...ROUTES, ...GUIDES]) {
   test(`${route} filled buttons have a legible label`, async ({ page }) => {

@@ -13,6 +13,11 @@ export const metadata: Metadata = {
 // Keep in step with the folders under app/guides: a test fails if a guide is missing here.
 const GUIDES = [
   {
+    slug: "small-business-accessibility",
+    title: "137 local business websites, graded",
+    blurb: "What automated checks found on 640 pages in 10 US cities, and the three problems to fix first.",
+  },
+  {
     slug: "wcag-checklist",
     title: "WCAG 2.2 AA checklist",
     blurb: "A practical checklist of the perceivable, operable, understandable and robust criteria, with examples.",
