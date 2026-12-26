@@ -132,6 +132,9 @@ or the replay fails the same way. Never print or paste the signing secret; it is
 
 Do not delete an ambiguous checkout reservation in `checkout_attempts` just to let a customer
 retry; reconcile it against Stripe first (`docs/DEPLOYMENT.md`, "Checkout reservation").
+Checkout does this itself once a reservation is 23 hours old: it looks for the session in Stripe,
+then resumes it or releases the reservation. It asks for billing support, and reports
+`stale-reservation` to Sentry, only when Stripe has 1000 or more sessions from that day.
 
 To stop new purchases quickly, remove `NEXT_PUBLIC_FOUNDING_CHECKOUT_URL` and redeploy:
 the checkout gate requires it (`docs/DEPLOYMENT.md`, "Founding checkout").
