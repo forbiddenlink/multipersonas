@@ -20,6 +20,30 @@ function offerOpen(plan: PlanKey): boolean {
   return plan === "founding" ? isFoundingCheckoutOpen() : isPlanCheckoutOpen(plan);
 }
 
+/** Past this many sessions, stop looking and leave the reservation to billing support. */
+const MAX_SESSIONS_SEARCHED = 1000;
+
+/**
+ * Find the session a reservation created when the create response was lost. Every session
+ * carries its reservation id, and creates stop 23 hours after the reservation, so listing
+ * that window settles whether one exists. Returns null when none does.
+ */
+async function findSessionForReservation(
+  stripe: Stripe,
+  reservation: { id: string; created_at: string },
+): Promise<Stripe.Checkout.Session | "too-many" | null> {
+  const reservedAt = Math.floor(Date.parse(reservation.created_at) / 1000);
+  // Five minutes of slack covers clock differences between Postgres and Stripe.
+  const created = { gte: reservedAt - 5 * 60, lte: reservedAt + 24 * 60 * 60 };
+  let searched = 0;
+  for await (const session of stripe.checkout.sessions.list({ created, limit: 100 })) {
+    if (session.metadata?.personaudit_checkout_attempt === reservation.id) return session;
+    searched += 1;
+    if (searched >= MAX_SESSIONS_SEARCHED) return "too-many";
+  }
+  return null;
+}
+
 /** Retain a reservation until Stripe proves its session can no longer charge. */
 async function openReservedCheckout(
   admin: NonNullable<ReturnType<typeof createAdminClient>>,
@@ -28,7 +52,8 @@ async function openReservedCheckout(
   plan: PlanKey,
   params: Stripe.Checkout.SessionCreateParams,
 ): Promise<Response> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  // Three passes: link a lost session, retire it if it expired, then open a new one.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const inserted = await admin.from("checkout_attempts").insert({
       user_id: userId,
       id: randomUUID(),
@@ -44,16 +69,28 @@ async function openReservedCheckout(
     if (reservation.session_id) {
       session = await stripe.checkout.sessions.retrieve(reservation.session_id);
     } else {
-      if (reservation.plan !== plan) {
-        return Response.json({ error: "Another checkout is already being prepared for your account. Please retry that checkout." }, { status: 409 });
-      }
       const frozen = reservation.params as unknown as Stripe.Checkout.SessionCreateParams;
       // Stripe may prune idempotency keys after 24 hours. Never retry an unknown
       // outcome past that window or let a late retry extend the session lifetime.
       if (Date.now() - Date.parse(reservation.created_at) >= 23 * 60 * 60 * 1000 ||
           typeof frozen.expires_at !== "number" || frozen.expires_at <= Date.now() / 1000 + 31 * 60) {
-        Sentry.captureMessage("Checkout reservation needs billing support", { level: "error", tags: { route: "checkout", stage: "stale-reservation" } });
-        return Response.json({ error: "This checkout needs billing support before another can be opened." }, { status: 503 });
+        const found = await findSessionForReservation(stripe, reservation);
+        if (found === "too-many") {
+          Sentry.captureMessage("Checkout reservation needs billing support", { level: "error", tags: { route: "checkout", stage: "stale-reservation" } });
+          return Response.json({ error: "This checkout needs billing support before another can be opened." }, { status: 503 });
+        }
+        // Both writes require session_id to still be null, so a session linked meanwhile
+        // by the webhook is kept. A create still in flight cannot reach the buyer either:
+        // its own session_id write fails once this row is gone.
+        const pending = found
+          ? admin.from("checkout_attempts").update({ session_id: found.id })
+          : admin.from("checkout_attempts").delete();
+        const settled = await pending.eq("id", reservation.id).eq("user_id", userId).is("session_id", null).select("id");
+        if (settled.error) throw settled.error;
+        continue;
+      }
+      if (reservation.plan !== plan) {
+        return Response.json({ error: "Another checkout is already being prepared for your account. Please retry that checkout." }, { status: 409 });
       }
       const metadata = { ...frozen.metadata, personaudit_checkout_attempt: reservation.id };
       session = await stripe.checkout.sessions.create({ ...frozen, metadata }, {
