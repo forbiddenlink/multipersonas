@@ -42,7 +42,13 @@ export const MIN_SERVER_WORDS = 50;
 export const SHELL_WORDS = 5;
 const MAX_LISTED_SITEMAPS = 3;
 
-const item = (id: string, label: string, status: CheckStatus, reason: string, fix: string): CheckItem => ({ id, label, status, reason, fix });
+/**
+ * Reasons quote the scanned page, which could otherwise send terminal escape codes or put a
+ * forged result or a CI workflow command on its own line. Zero-width joiners stay, for emoji.
+ */
+const oneLine = (s: string): string => s.replace(/[\s\p{Cc}\p{Bidi_Control}]+/gu, " ").trim();
+
+const item = (id: string, label: string, status: CheckStatus, reason: string, fix: string): CheckItem => ({ id, label, status, reason: oneLine(reason), fix });
 
 function describeFailure(r: FetchResult): string {
   return r.status === 0 ? `could not be fetched (${r.error ?? "unknown error"})` : `returned HTTP ${r.status}`;
@@ -64,7 +70,7 @@ function checkLlmsTxt(r: FetchResult, full: FetchResult): CheckItem {
   }
   const outsideFences = r.body.replace(/^(```|~~~)[\s\S]*?^\1/gm, "");
   const hasTitle = /^#[ \t]+\S/m.test(outsideFences);
-  const hasLink = /\[[^\]]+\]\([^)\s]+/.test(outsideFences);
+  const hasLink = /\[[^[\]]+\]\([^)\s]+/.test(outsideFences);
   if (!hasTitle && !hasLink) return item("llms-txt", label, "warn", "/llms.txt exists but has no '# Title' heading and no links.", fix);
   if (!hasTitle) return item("llms-txt", label, "warn", "/llms.txt has no top-level '# Title' heading.", fix);
   if (!hasLink) return item("llms-txt", label, "warn", "/llms.txt has a title but no markdown links to your pages.", fix);

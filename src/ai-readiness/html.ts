@@ -37,17 +37,18 @@ function collectTypes(node: unknown, out: Set<string>, depth = 0): void {
 }
 
 export function extractJsonLd(html: string): JsonLdSummary {
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
   const types = new Set<string>();
   let blocks = 0;
   let invalid = 0;
   let untyped = 0;
-  for (let m = re.exec(html); m; m = re.exec(html)) {
-    if (!/\btype\s*=\s*["']?\s*application\/ld\+json/i.test(m[1] ?? "")) continue;
+  for (const t of tokenize(html)) {
+    // A block cut off by the size cap is not counted, so it does not read as broken JSON.
+    if (t.name !== "script" || !t.closed) continue;
+    if (!/\btype\s*=\s*["']?\s*application\/ld\+json/i.test(t.tag)) continue;
     blocks++;
     let data: unknown;
     try {
-      data = JSON.parse((m[2] ?? "").trim());
+      data = JSON.parse(t.body.trim());
     } catch {
       invalid++;
       continue;
@@ -55,7 +56,7 @@ export function extractJsonLd(html: string): JsonLdSummary {
     const found = new Set<string>();
     collectTypes(data, found);
     if (found.size === 0) untyped++;
-    for (const t of found) types.add(t);
+    for (const type of found) types.add(type);
   }
   return { blocks, invalid, untyped, types: [...types] };
 }
@@ -72,25 +73,22 @@ export interface HeadInfo {
 }
 
 export function extractHead(html: string): HeadInfo {
-  // The document title lives in <head>. SVG and template titles are already blanked out.
-  const [headPart = ""] = stripNonContent(html).split(/<\/head\b|<body\b/i);
-  const t = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(headPart);
-  const title = t ? decodeEntities(t[1] ?? "").replace(/\s+/g, " ").trim() : "";
-
+  let title = "";
   let description = "";
-  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
-    if (attr(m[0], "name")?.trim().toLowerCase() === "description") {
-      description = decodeEntities(attr(m[0], "content") ?? "").trim();
-      break;
-    }
-  }
-
   let canonical = "";
-  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
-    const rel = attr(m[0], "rel");
-    if (rel && rel.toLowerCase().split(/\s+/).includes("canonical")) {
-      canonical = (attr(m[0], "href") ?? "").trim();
-      break;
+  let inHead = true;
+  for (const t of tokenize(html)) {
+    if (t.name === "/head" || t.name === "body") inHead = false;
+    else if (t.name === "title" && inHead && t.closed && !title) {
+      title = decodeEntities(t.body).replace(/\s+/g, " ").trim();
+    } else if (t.name === "meta" && !description) {
+      if (attr(t.tag, "name")?.trim().toLowerCase() === "description") {
+        description = decodeEntities(attr(t.tag, "content") ?? "").trim();
+      }
+    } else if (t.name === "link" && !canonical) {
+      if (attr(t.tag, "rel")?.toLowerCase().split(/\s+/).includes("canonical")) {
+        canonical = (attr(t.tag, "href") ?? "").trim();
+      }
     }
   }
   return { title, description, canonical };
@@ -99,34 +97,61 @@ export function extractHead(html: string): HeadInfo {
 // Attributes are matched so that a ">" or "<script" inside a quoted value does not end the tag.
 const ATTRS = `(?:[^>=]|=(?!\\s*["'])|=\\s*"[^"]*"|=\\s*'[^']*')*`;
 // One left-to-right pass, so whatever opens first wins: "<!--" inside a script is just script text,
-// and "<script" inside a comment is just comment text.
+// and "<script" inside a comment is just comment text. Every alternative that fails to find its end
+// runs to the end of the document, so no part of the page is scanned again and the pass stays linear.
 const TOKENS = new RegExp(
   [
     `<!--(?:-?>|[\\s\\S]*?(?:--!?>|$))`, // comment
+    `<[!?][^>]*(?:>|$)`, // doctype and other declarations
     `<svg(?![^\\s/>])${ATTRS}(?<=/)>`, // self-closing svg has no end tag
-    `<(script|style|noscript|template|svg|title|textarea)(?![^\\s/>])${ATTRS}>[\\s\\S]*?(?:</\\1(?![^\\s/>])[^>]*>|$)`,
+    `(?<open><(?<element>script|style|noscript|template|svg|title|textarea)(?![^\\s/>])${ATTRS}>)(?<body>[\\s\\S]*?)(?<close></\\k<element>(?![^\\s/>])[^>]*(?:>|$)|$)`,
     `</?[a-z]${ATTRS}>`, // any other tag
     `</?[a-z][\\s\\S]*$`, // tag cut off before its ">"
   ].join("|"),
   "gi",
 );
 
-/**
- * Blank out what is never rendered as page content. A response can be cut off by the size cap,
- * so anything left open runs to the end of the document instead of counting as text.
- */
-function stripNonContent(html: string): string {
-  return html.replace(TOKENS, (token: string, element?: string) => {
-    if (element) return /^(title|textarea)$/i.test(element) ? token : " ";
-    if (token.startsWith("<!--")) return " ";
-    return token.endsWith(">") ? token : " ";
-  });
+interface Token {
+  /** Lowercase tag name, "/name" for an end tag, or "" for text and comments. */
+  name: string;
+  /** The start or end tag itself, with its attributes. */
+  tag: string;
+  /** Text, or the content of an element whose content is not parsed as page markup. */
+  body: string;
+  /** False when the element was cut off before its end tag. */
+  closed: boolean;
+}
+
+/** Every reader goes through this, so markup in a comment, script or template never counts. */
+function* tokenize(html: string): Generator<Token> {
+  let end = 0;
+  for (const m of html.matchAll(TOKENS)) {
+    if (m.index > end) yield { name: "", tag: "", body: html.slice(end, m.index), closed: true };
+    end = m.index + m[0].length;
+    const { open, element, body = "", close = "" } = m.groups ?? {};
+    if (open && element) {
+      yield { name: element.toLowerCase(), tag: open, body, closed: close.endsWith(">") };
+    } else if (m[0].endsWith(">")) {
+      const name = /^<(\/?[a-z][^\s/>]*)/i.exec(m[0])?.[1];
+      yield { name: name?.toLowerCase() ?? "", tag: m[0], body: "", closed: true };
+    } else {
+      yield { name: "", tag: "", body: " ", closed: false };
+    }
+  }
+  if (end < html.length) yield { name: "", tag: "", body: html.slice(end), closed: true };
 }
 
 /** Text a crawler that does not run JavaScript would see in the raw HTML. */
 export function visibleText(html: string): string {
-  const stripped = stripNonContent(html)
-    .replace(/<head\b[\s\S]*?<\/head\s*>/gi, " ")
-    .replace(new RegExp(`<[!?][^>]*>|</?[a-z]${ATTRS}>`, "gi"), " ");
-  return decodeEntities(stripped).replace(/\s+/g, " ").trim();
+  const parts: string[] = [];
+  let headStart = -1;
+  for (const t of tokenize(html)) {
+    if (t.name === "head" && headStart < 0) headStart = parts.length;
+    else if (t.name === "/head" && headStart >= 0) {
+      parts.length = headStart;
+      headStart = -1;
+    }
+    parts.push(t.name === "" || t.name === "title" || t.name === "textarea" ? t.body : "", " ");
+  }
+  return decodeEntities(parts.join("")).replace(/\s+/g, " ").trim();
 }
