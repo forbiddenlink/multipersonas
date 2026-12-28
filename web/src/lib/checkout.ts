@@ -215,6 +215,8 @@ export async function startPlanCheckout(plan: PlanKey): Promise<Response> {
   try {
     return await openReservedCheckout(admin, stripe, user.id, plan, {
       mode: "subscription",
+      // The Stripe account is shared, so its own business name is not one buyers know.
+      branding_settings: { display_name: "PersonAudit" },
       // Fixed lifetime also bounds recovery after an ambiguous create response.
       expires_at: Math.floor(Date.now() / 1000) + 24 * 60 * 60 - 60,
       ...(profile.stripe_customer_id ? { customer: profile.stripe_customer_id } : { customer_email: user.email }),

@@ -139,6 +139,7 @@ describe("POST /api/checkout/founding", () => {
     expect(await response.json()).toEqual({ url: "https://checkout.stripe.com/c/pay/test" });
     expect(createSession).toHaveBeenCalledWith(expect.objectContaining({
       mode: "subscription",
+      branding_settings: { display_name: "PersonAudit" },
       customer_email: "buyer@example.com",
       metadata: expect.objectContaining({ personaudit_plan: "founding", supabase_user_id: "user-1" }),
       line_items: [{ price: "price_test", quantity: 1 }],
