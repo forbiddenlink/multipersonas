@@ -40,6 +40,10 @@ describe.runIf(process.env.MP_BROWSER_TESTS === "1")("clickable-not-focusable in
     expect(await clickables(`<a href="/x"><div onclick="x()">Go</div></a>`)).toHaveLength(0);
   });
 
+  it("flags a clickable inside a tabindex=-1 container, which Tab cannot reach", async () => {
+    expect(await clickables(`<main tabindex="-1"><div onclick="x()">Go</div></main>`)).toHaveLength(1);
+  });
+
   it("skips a clickable inside a role=button or tabindex ancestor", async () => {
     expect(await clickables(`<div role="button"><span onclick="x()">Go</span></div>`)).toHaveLength(0);
     expect(await clickables(`<div tabindex="0"><span onclick="x()">Go</span></div>`)).toHaveLength(0);
