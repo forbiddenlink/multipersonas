@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "./security/shell-env.js"; // First: it records the environment before .env loads.
 import "dotenv/config";
 import { Command } from "commander";
 import chalk from "chalk";

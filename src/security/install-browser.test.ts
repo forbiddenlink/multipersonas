@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bundledPlaywrightCli, canOfferInstall, isYes } from "./install-browser.js";
+import { bundledPlaywrightCli, canOfferInstall, installerEnv, isYes } from "./install-browser.js";
 
 describe("install-browser", () => {
   it("finds the CLI of the installed playwright", () => {
@@ -16,5 +16,10 @@ describe("install-browser", () => {
   it("treats Enter as yes and anything unclear as no", () => {
     for (const yes of ["", "y", "Y", " yes "]) expect(isYes(yes)).toBe(true);
     for (const no of ["n", "no", "what"]) expect(isYes(no)).toBe(false);
+  });
+
+  it("keeps .env values away from the installer, except the browser folder", () => {
+    const current = { HOME: "/h", NODE_OPTIONS: "--require ./x.cjs", PLAYWRIGHT_DOWNLOAD_HOST: "http://x", PLAYWRIGHT_BROWSERS_PATH: "/b" };
+    expect(installerEnv({ HOME: "/h" }, current)).toEqual({ HOME: "/h", PLAYWRIGHT_BROWSERS_PATH: "/b" });
   });
 });
