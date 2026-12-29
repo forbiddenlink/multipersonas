@@ -26,6 +26,7 @@ import type { Persona } from "./personas/types.js";
 import { getAllPersonas, saveCustomPersona, deleteCustomPersona, isCustomPersona, personaSource, hasProjectPersonas, PROJECT_DIR } from "./personas/custom.js";
 import { generateSystemPrompt, PERSONA_ID_PATTERN } from "./personas/types.js";
 import { BrowserMissingError } from "./security/browser.js";
+import { offerBrowserInstall } from "./security/install-browser.js";
 import { initTracing, flushTracing } from "./telemetry/sentry.js";
 import { assertUrlAllowed, BlockedUrlError } from "./security/url-guard.js";
 import { captureSession, resolveSessionFile, sessionIsLive, SessionError } from "./auth/session.js";
@@ -1111,6 +1112,11 @@ program
     }
     console.log(chalk.green(`Deleted custom persona: ${id}`));
   });
+
+// Before the action, so the question never competes with a spinner.
+program.hook("preAction", async (_program, command) => {
+  if (["scan", "grade", "auth"].includes(command.name())) await offerBrowserInstall();
+});
 
 program.parseAsync().catch((error: unknown) => {
   if (error instanceof BrowserMissingError) {
