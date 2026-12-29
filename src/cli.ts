@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-import "./security/shell-env.js"; // First: it records the environment before .env loads.
-import "dotenv/config";
+import "./security/load-env.js"; // First: playwright reads the environment on import.
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
