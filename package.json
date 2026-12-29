@@ -1,6 +1,6 @@
 {
   "name": "personaudit",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Accessibility scanning that crawls behind a login and runs axe-core at every state it reaches. Keyless CI gate.",
   "type": "module",
   "main": "./dist/agent/orchestrator.js",

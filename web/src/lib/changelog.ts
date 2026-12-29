@@ -27,6 +27,11 @@ export const CHANGELOG_PR_BASE = "https://github.com/forbiddenlink/multipersonas
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-29",
+    text: "Security fix in the command-line tool, version 0.5.1: a .env file in the folder you run it from could make it start another program or route scans through a different proxy. Update if you run it inside projects you did not write. It now reads only four settings from .env and offers to install its browser on first run.",
+    pr: 341,
+  },
+  {
     date: "2026-12-25",
     text: "Grade a site again from its result and see what is fixed, what is new and what is still open. The homepage now shows an example report.",
     pr: 331,
