@@ -12,6 +12,11 @@ import { StartSoloPlanButton } from "@/components/start-solo-plan-button";
 import { UnlockFoundingAccessButton } from "@/components/unlock-founding-access-button";
 import { isFoundingCheckoutOpen, isSoloCheckoutOpen } from "@/lib/founding-checkout";
 import { PROJECT_LIMITS } from "@/lib/entitlements";
+import {
+  CALLER_DAILY_CALL_CAP,
+  TRIAL_CALLER_DAILY_CALL_CAP,
+  personasPerDay,
+} from "@/lib/limits";
 import { PLANS, trialPeriodDays } from "@/lib/plans";
 
 // The title and description must not advertise a price the visible page says is not buyable yet.
@@ -72,7 +77,7 @@ const TIERS: Tier[] = [
       `${PROJECT_LIMITS.pro} hosted projects with scan history`,
       "Scheduled re-scans on a cron, not a button you remember",
       "Compare retests: new, cleared, and still-open findings",
-      "Exportable evidence report (axe-core findings only)",
+      "Exportable evidence report: axe-core findings, plus persona results labeled as opinion",
     ],
     limits: "Reports carry the Personaudit header, not your own. Hosted persona runs cover public pages and do not log in.",
   },
@@ -163,6 +168,10 @@ const PRICING_FAQS = [
     question: "Do you scan behind a login on your servers?",
     answer:
       "No. Behind-login scanning runs in the CLI on your machine, so a client password never leaves your laptop. Hosted behind-login is not built. Agency founding access is what funds it, and you can cancel any time from the billing portal.",
+  },
+  {
+    question: "Is there a daily limit on persona runs?",
+    answer: `Yes. A paid account can run up to ${personasPerDay(CALLER_DAILY_CALL_CAP)} personas a day, and an account on a free trial up to ${personasPerDay(TRIAL_CALLER_DAILY_CALL_CAP)}. The count resets at midnight UTC. Accessibility scans and grades do not use it.`,
   },
   {
     question: "What happens when the trial ends?",
@@ -305,8 +314,8 @@ export default function PricingPage() {
 
                     {tier.id !== "free" && openFor[tier.id] && trialDays > 0 ? (
                       <p className="mt-4 max-w-[14rem] text-sm leading-relaxed text-foreground">
-                        Starts with a {trialDays}-day free trial. We take a card up front. Cancel
-                        from Settings before the trial ends and you are not charged.
+                        Your first subscription starts with a {trialDays}-day free trial. We take a card up
+                        front. Cancel from Settings before the trial ends and you are not charged.
                       </p>
                     ) : null}
                   </div>

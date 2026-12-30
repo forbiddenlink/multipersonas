@@ -191,7 +191,7 @@ export async function POST(request: Request) {
   // reservation against the cap on any of those returns until UTC midnight.
   if (!(await reserveSpend(chosenIds.length, rateLimitKey))) {
     return NextResponse.json(
-      { error: "Daily audit capacity reached. Please try again tomorrow." },
+      { error: "This run would go over today's limit on persona steps. Try fewer personas, or run it again after midnight UTC." },
       { status: 429, headers: { "Retry-After": "3600" } },
     );
   }
