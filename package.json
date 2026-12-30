@@ -64,7 +64,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "check:prod-env": "node scripts/check-prod-env.mjs --prod --env-path web/.vercel/.env.production.local",
     "check:bundle": "node scripts/check-bundle-budget.mjs web",
     "smoke:prod": "node scripts/prod-smoke.mjs",
