@@ -3,6 +3,7 @@ import {
   RATE_LIMITS,
   killSwitchEnabled,
   estimatedCallsFor,
+  personasPerDay,
   withinDailyCap,
   CALLS_PER_PERSONA,
   positiveEnvInt,
@@ -52,6 +53,16 @@ describe("estimatedCallsFor", () => {
   it("scales with persona count", () => {
     expect(estimatedCallsFor(0)).toBe(0);
     expect(estimatedCallsFor(3)).toBe(3 * CALLS_PER_PERSONA);
+  });
+});
+
+describe("personasPerDay", () => {
+  it("reports the largest whole number of personas a cap admits", () => {
+    for (const cap of [CALLER_DAILY_CALL_CAP, TRIAL_CALLER_DAILY_CALL_CAP]) {
+      const n = personasPerDay(cap);
+      expect(withinDailyCap(0, estimatedCallsFor(n), cap)).toBe(true);
+      expect(withinDailyCap(0, estimatedCallsFor(n + 1), cap)).toBe(false);
+    }
   });
 });
 

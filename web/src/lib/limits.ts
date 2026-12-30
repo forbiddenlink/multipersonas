@@ -87,6 +87,11 @@ export function estimatedCallsFor(personaCount: number): number {
   return personaCount * CALLS_PER_PERSONA;
 }
 
+/** Whole personas a daily call cap allows, since every selected persona reserves the full step budget. */
+export function personasPerDay(cap: number): number {
+  return Math.floor(cap / CALLS_PER_PERSONA);
+}
+
 export function withinDailyCap(
   used: number,
   planned: number,
