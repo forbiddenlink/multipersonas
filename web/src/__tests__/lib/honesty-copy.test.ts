@@ -371,6 +371,7 @@ describe("W6 paid loop copy (run links, Retest, project picker, diff) stays hone
     "src/components/audit-results.tsx",
     "src/components/retest-button.tsx",
     "src/components/run-diff.tsx",
+    "src/components/persona-comparison.tsx",
     "src/components/audit-form.tsx",
   ];
 

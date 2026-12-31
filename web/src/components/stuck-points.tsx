@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import Link from "next/link";
 import { formatLocation } from "@/lib/format-location";
 import type { StuckPoint } from "@/lib/persona-outcomes";
 
@@ -10,9 +12,11 @@ const EFFORT_EXPLAINED =
 
 export function StuckPoints({
   points,
+  runId,
   nameOf,
 }: {
   points: StuckPoint[];
+  runId: string;
   nameOf: (personaId: string) => string;
 }) {
   if (points.length === 0) return null;
@@ -53,7 +57,17 @@ export function StuckPoints({
                 </span>
               </span>
               <span className="col-start-2 text-[13px] text-muted-foreground sm:col-span-2">
-                {p.personaIds.map(nameOf).join(", ")}
+                {p.moments.map((m, n) => (
+                  <Fragment key={m.personaId}>
+                    {n > 0 ? ", " : null}
+                    <Link
+                      href={`/audits/${runId}?persona=${encodeURIComponent(m.personaId)}&step=${m.stepIndex}`}
+                      className="text-link"
+                    >
+                      {nameOf(m.personaId)}, step {m.stepIndex + 1}
+                    </Link>
+                  </Fragment>
+                ))}
               </span>
             </li>
           );

@@ -14,6 +14,9 @@ import { personaLibrary, isBuiltinPersonaId } from "@engine/personas/library";
 import { buildPersonaOutcomes, describeDevice } from "@/lib/persona-outcomes";
 import { SessionRecorder } from "@/components/session-recorder";
 import { buildRecorderLanes } from "@/lib/recorder-lanes";
+import { PersonaComparisonPanel } from "@/components/persona-comparison";
+import { comparePersonaRuns } from "@/lib/persona-comparison";
+import { findEarlierRun } from "@/lib/earlier-run";
 import { StuckPoints } from "@/components/stuck-points";
 import { formatLocation } from "@/lib/format-location";
 import { formatShortDate } from "@/lib/format";
@@ -192,6 +195,17 @@ export default async function AuditDetailPage({
       [...byPersona].map(([id, list]) => [id, list.map((f) => f.title)]),
     ),
   });
+  // The earlier run of the same setup, when there is one. A failed read is said out loud:
+  // silence here would look the same as "nothing to compare".
+  const earlier = await findEarlierRun(supabase, run).catch(() => "unavailable" as const);
+  const comparison =
+    earlier && earlier !== "unavailable"
+      ? comparePersonaRuns({
+          before: { personaIds: earlier.persona_ids, journeys: await loadJourney(supabase, earlier.id) },
+          after: { personaIds: run.persona_ids, journeys },
+          taskCheck: Boolean(run.task_definition),
+        })
+      : null;
   const journeyRows = journeys.flatMap((journey) =>
     journey.steps.map((step) => ({
       personaId: journey.personaId,
@@ -377,7 +391,20 @@ export default async function AuditDetailPage({
             an accessibility verdict, and no persona simulates a person with a disability. The
             axe-core lane is the deterministic accessibility record.
           </p>
-          <StuckPoints points={personaOutcomes.stuckPoints} nameOf={personaName} />
+          {comparison && earlier && earlier !== "unavailable" ? (
+            <PersonaComparisonPanel
+              comparison={comparison}
+              runId={run.id}
+              runDate={run.created_at}
+              earlier={earlier}
+              nameOf={personaName}
+            />
+          ) : earlier === "unavailable" ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Could not check for an earlier run to compare with. Reload to try again.
+            </p>
+          ) : null}
+          <StuckPoints points={personaOutcomes.stuckPoints} runId={run.id} nameOf={personaName} />
         </div>
       ) : null}
 
