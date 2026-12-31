@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { GradeCoverage, GradeCoverageNote, GradeManualReview } from "@/components/grade-coverage";
 import { GradeFixFirst } from "@/components/grade-fix-first";
@@ -19,8 +20,9 @@ import { GradeMethodDisclosure } from "@/components/dossier/grade-method";
 import { GradeFindingRow } from "@/components/dossier/grade-finding-row";
 import { GradeShare } from "@/components/grade-share";
 import { GradeArrival, GRADE_HEADING_ID } from "@/components/grade-arrival";
-import { hostOf, regradePath } from "@/lib/grade-share";
-import { compareScans, previousGradeToken, type GradeComparison } from "@/lib/grade-compare";
+import { hostOf } from "@/lib/grade-share";
+import { RegradeLink } from "@/components/regrade-link";
+import { compareScans, COMPARE_COOKIE, previousGradeToken, type GradeComparison } from "@/lib/grade-compare";
 import { GradeComparisonBlock } from "@/components/grade-comparison";
 import { displayPath } from "@/lib/format";
 import { scannedAtUtc } from "@/lib/grade-cover";
@@ -77,13 +79,11 @@ export async function generateMetadata({
 
 export default async function GradeResultPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ from?: string | string[] }>;
 }) {
-  const [{ token }, { from }] = await Promise.all([params, searchParams]);
-  const previousToken = previousGradeToken(from);
+  const [{ token }, cookieStore] = await Promise.all([params, cookies()]);
+  const previousToken = previousGradeToken(cookieStore.get(COMPARE_COOKIE)?.value);
   const supabase = await createClient();
   const [scan, { data: auth }] = await Promise.all([
     getGraderScan(token),
@@ -150,7 +150,7 @@ export default async function GradeResultPage({
                 {(scan.status === "queued" || scan.status === "running") && (
                   // Soft-refreshes in place (router.refresh) instead of a <meta refresh>
                   // full-page reload, which reset reading position every 5s (WCAG 2.2.1 F5).
-                  <GradePoll token={token} from={previousToken} status={scan.status} />
+                  <GradePoll token={token} status={scan.status} />
                 )}
 
                 {scan.status === "failed" && (
@@ -159,12 +159,13 @@ export default async function GradeResultPage({
                     <p className="mt-2 leading-relaxed text-muted-foreground">
                       {scan.error || "Something went wrong while scanning this URL."}
                     </p>
-                    <Link
-                      href={regradePath(scan.entry_url, previousToken ?? undefined)}
+                    <RegradeLink
+                      entryUrl={scan.entry_url}
+                      fromToken={previousToken ?? undefined}
                       className={buttonVariants({ variant: "outline", size: "lg", className: "mt-5" })}
                     >
                       Try this URL again
-                    </Link>
+                    </RegradeLink>
                   </div>
                 )}
 
@@ -244,9 +245,9 @@ function GradeReportView({
           {retestMinutes} minutes.
         </p>
         <nav aria-label="After this grade" className="flex flex-wrap gap-x-5">
-          <Link href={regradePath(entryUrl, token)} className="text-link inline-flex min-h-11 items-center text-sm">
+          <RegradeLink entryUrl={entryUrl} fromToken={token} className="text-link inline-flex min-h-11 items-center text-sm">
             Re-grade this site
-          </Link>
+          </RegradeLink>
           <Link href="/grade" className="text-link inline-flex min-h-11 items-center text-sm">
             Grade another site
           </Link>

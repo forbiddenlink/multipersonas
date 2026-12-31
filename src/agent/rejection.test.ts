@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { findingSchema } from "./engine.js";
 import { findRejection, repairLeakedField } from "./rejection.js";
 
@@ -60,5 +61,15 @@ describe("repairLeakedField", () => {
     ["arguments that are not an object", "{broken"],
   ])("leaves %s alone", (_name, input) => {
     expect(repairLeakedField(findingSchema, input)).toBe(input);
+  });
+});
+
+describe("repairLeakedField and HTML in the leaked text", () => {
+  it("keeps closing HTML tags and drops the tool-call wrappers", () => {
+    const schema = z.object({ description: z.string(), recommendation: z.string() });
+    const repaired = repairLeakedField(schema, {
+      description: 'Link has no name</description><parameter name="recommendation">Use <button>Save</button></parameter>\n</invoke>',
+    });
+    expect(repaired).toEqual({ description: "Link has no name", recommendation: "Use <button>Save</button>" });
   });
 });

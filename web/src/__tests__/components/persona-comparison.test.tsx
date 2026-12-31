@@ -1,10 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { PersonaComparisonPanel } from "@/components/persona-comparison";
 import { StuckPoints } from "@/components/stuck-points";
 import type { PersonaComparison } from "@/lib/persona-comparison";
 
 afterEach(cleanup);
+
+// Marks client-side navigations. The recorder reads ?persona= and ?step= once, when it mounts,
+// so a link to another moment of the same run has to load the page again.
+vi.mock("next/link", () => ({
+  default: (props: React.ComponentProps<"a">) => <a data-client-nav="true" {...props} />,
+}));
 
 const comparison: PersonaComparison = {
   personas: [
@@ -32,6 +38,11 @@ describe("PersonaComparisonPanel", () => {
     const hrefs = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/audits/old-run?persona=a&step=3");
     expect(hrefs).toContain("/audits/new-run?persona=a&step=1");
+  });
+
+  it("reloads the page for a moment in this run so the recorder moves to it", () => {
+    renderPanel();
+    expect(screen.getByRole("link", { name: "Persona a, this run: reached" }).hasAttribute("data-client-nav")).toBe(false);
   });
 
   it("says a change could be luck and never claims a fix", () => {
@@ -74,4 +85,15 @@ it("links each stuck persona to the step where they got stuck", () => {
   expect(screen.getByRole("link", { name: "Persona a, step 5" }).getAttribute("href")).toBe(
     "/audits/r1?persona=a&step=4",
   );
+});
+
+it("reloads the page for a stuck step so the recorder moves to it", () => {
+  render(
+    <StuckPoints
+      runId="r1"
+      nameOf={(id) => `Persona ${id}`}
+      points={[{ pageUrl: "https://x.test/cart", personaIds: ["a"], blockedPersonaIds: ["a"], peakFrustration: 80, moments: [{ personaId: "a", stepIndex: 4 }] }]}
+    />,
+  );
+  expect(screen.getByRole("link", { name: "Persona a, step 5" }).hasAttribute("data-client-nav")).toBe(false);
 });

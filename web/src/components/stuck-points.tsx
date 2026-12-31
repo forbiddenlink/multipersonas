@@ -1,5 +1,4 @@
 import { Fragment } from "react";
-import Link from "next/link";
 import { formatLocation } from "@/lib/format-location";
 import type { StuckPoint } from "@/lib/persona-outcomes";
 
@@ -60,12 +59,12 @@ export function StuckPoints({
                 {p.moments.map((m, n) => (
                   <Fragment key={m.personaId}>
                     {n > 0 ? ", " : null}
-                    <Link
+                    <a
                       href={`/audits/${runId}?persona=${encodeURIComponent(m.personaId)}&step=${m.stepIndex}`}
                       className="text-link"
                     >
                       {nameOf(m.personaId)}, step {m.stepIndex + 1}
-                    </Link>
+                    </a>
                   </Fragment>
                 ))}
               </span>

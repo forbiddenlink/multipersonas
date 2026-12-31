@@ -175,7 +175,8 @@ export interface StepRecord {
 
 export interface ScanCoverage {
   checks: Array<{ url: string; step: number; status: "scanned" | "failed"; error?: string }>;
-  executionFailures: Array<{ url: string; error: string }>;
+  /** `personaId` is added when a run merges more than one persona's coverage. */
+  executionFailures: Array<{ url: string; error: string; personaId?: string }>;
 }
 
 export class PersonaAgentError extends Error {

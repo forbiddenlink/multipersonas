@@ -75,14 +75,24 @@ export function GradeEmailCapture({ token }: { token: string }) {
   const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [sent, setSent] = useState<"accepted" | "exists" | null>(null);
   const previousRequest = useSyncExternalStore(
     subscribeToEmailRequest,
     () => readGradeEmailRequest(token),
     () => null,
   );
 
-  if (done || previousRequest === "accepted") {
+  if (sent === "exists" || previousRequest === "exists") {
+    return (
+      <div className="mt-4 border-t border-border pt-4">
+        <p role="status" className="text-sm">
+          This grade already has an email request, so we did not save your address.
+        </p>
+      </div>
+    );
+  }
+
+  if (sent === "accepted" || previousRequest === "accepted") {
     return (
       <div className="mt-4 border-t border-border pt-4">
         <p role="status" className="font-mono text-sm">
@@ -131,7 +141,7 @@ export function GradeEmailCapture({ token }: { token: string }) {
       // Event names the surface only. The address never goes to analytics.
       trackProductEvent("grade_email_requested", { surface: "poll", outcome: data.status ?? "saved" });
       rememberGradeEmailRequest(token, data.status ?? "saved");
-      setDone(true);
+      setSent(data.status === "exists" ? "exists" : "accepted");
     } catch {
       setError("Could not reach the server. Please try again.");
     } finally {

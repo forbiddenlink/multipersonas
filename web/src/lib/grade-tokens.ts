@@ -80,17 +80,20 @@ export function rememberGradeEmailRequest(token: string, status: string | undefi
     // A tab-local acknowledgement for the most recent grade. Never store the address.
     sessionStorage.setItem(GRADE_EMAIL_REQUEST_KEY, JSON.stringify({
       token,
-      accepted: status === "saved" || status === "exists",
+      accepted: status === "saved",
+      // Someone asked first: this address was not saved.
+      existing: status === "exists",
     }));
   } catch {
     // Storage may be unavailable.
   }
 }
 
-export function readGradeEmailRequest(token: string): "accepted" | "unconfirmed" | null {
+export function readGradeEmailRequest(token: string): "accepted" | "exists" | "unconfirmed" | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(GRADE_EMAIL_REQUEST_KEY) ?? "null");
     if (value?.token !== token) return null;
+    if (value.existing === true) return "exists";
     return value.accepted === true ? "accepted" : "unconfirmed";
   } catch {
     return null;

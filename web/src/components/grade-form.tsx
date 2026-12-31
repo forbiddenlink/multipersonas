@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { safeAnalyticsHost, trackProductEvent } from "@/lib/analytics";
 import { GradeEmailField } from "@/components/grade-email-field";
 import { normalizeGradeEmail } from "@/lib/grade-email";
-import { gradeResultPath, previousGradeToken } from "@/lib/grade-compare";
+import { carryRegrade } from "@/lib/grade-compare";
 import { rememberGradeEmailRequest, rememberGradeToken } from "@/lib/grade-tokens";
 import { normalizeGradeInput, prefillFromSearch } from "@/lib/grade-url";
 
@@ -182,8 +182,8 @@ export function GradeForm() {
         });
       }
       rememberGradeToken(token);
-      const from = previousGradeToken(new URLSearchParams(window.location.search).get("from"));
-      router.push(gradeResultPath(token, from));
+      carryRegrade(token);
+      router.push(`/grade/${token}`);
     } catch (err) {
       resetTurnstile();
       setError(

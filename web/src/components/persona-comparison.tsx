@@ -89,13 +89,14 @@ export function PersonaComparisonPanel({
                         {p.before}
                       </Link>
                       <span className="mx-1.5 text-muted-foreground">to</span>
-                      <Link
+                      {/* A full load: the recorder reads ?persona= and ?step= only when it mounts. */}
+                      <a
                         href={replayHref(runId, p.personaId, p.afterStep)}
                         className="text-link"
                         aria-label={`${nameOf(p.personaId)}, this run: ${p.after}`}
                       >
                         {p.after}
-                      </Link>
+                      </a>
                     </span>
                   </li>
                 );
@@ -107,7 +108,7 @@ export function PersonaComparisonPanel({
           <Pages title="Stuck last time, not visited this time" urls={notRevisitedPages} />
           {notCompared.length > 0 ? (
             <p className="px-4 py-3 text-[13px] text-muted-foreground">
-              Not compared, no walk loaded from both runs: {notCompared.map(nameOf).join(", ")}
+              Not compared, no complete walk from both runs: {notCompared.map(nameOf).join(", ")}
             </p>
           ) : null}
         </div>

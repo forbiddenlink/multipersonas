@@ -201,8 +201,12 @@ export default async function AuditDetailPage({
   const comparison =
     earlier && earlier !== "unavailable"
       ? comparePersonaRuns({
-          before: { personaIds: earlier.persona_ids, journeys: await loadJourney(supabase, earlier.id) },
-          after: { personaIds: run.persona_ids, journeys },
+          before: {
+            personaIds: earlier.persona_ids,
+            journeys: await loadJourney(supabase, earlier.id),
+            coverage: parseScanCoverage(earlier.scan_coverage),
+          },
+          after: { personaIds: run.persona_ids, journeys, coverage: parseScanCoverage(run.scan_coverage) },
           taskCheck: Boolean(run.task_definition),
         })
       : null;

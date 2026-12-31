@@ -10,6 +10,7 @@ export interface EarlierRun {
   created_at: string;
   persona_ids: string[];
   task_definition: Json | null;
+  scan_coverage?: Json | null;
 }
 
 /** How many earlier runs of the URL to look through for one with the same setup. */
@@ -31,7 +32,7 @@ export async function findEarlierRun(
 ): Promise<EarlierRun | null> {
   const query = supabase
     .from("test_runs")
-    .select("id,created_at,persona_ids,task_definition")
+    .select("id,created_at,persona_ids,task_definition,scan_coverage")
     .eq("status", "completed")
     .eq("url", run.url)
     .lt("created_at", run.created_at);

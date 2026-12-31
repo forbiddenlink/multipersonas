@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { parseTaskDefinition, parseTaskOutcomes, taskEvidenceLabel, taskCheckDetails } from "@engine/tasks/definition";
 import { PERSONA_DATA } from "@/lib/personas";
 
@@ -25,9 +24,9 @@ export function TaskEvidencePanel({ task, outcomes, runId }: {
               {": "}{taskEvidenceLabel(definition, evidence)}
               {evidence.checks && <p className="text-xs text-muted-foreground">{taskCheckDetails(evidence)}</p>}
               {runId && evidence.stepIndex !== null ? (
-                <Link className="text-link ml-2" href={`/audits/${runId}?persona=${encodeURIComponent(personaId)}&evidence=task`}>
+                <a className="text-link ml-2" href={`/audits/${runId}?persona=${encodeURIComponent(personaId)}&evidence=task`}>
                   View evidence
-                </Link>
+                </a>
               ) : null}
             </li>
           ))}

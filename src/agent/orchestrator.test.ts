@@ -27,3 +27,14 @@ describe("runMultiPersonaTest — execution failures are not task outcomes", () 
     expect(result.taskSuccess).toEqual({ achieved: 0, total: 2, errored: 1 });
   });
 });
+
+describe("runMultiPersonaTest scan coverage", () => {
+  it("records which persona each execution failure belongs to", async () => {
+    runPersonaAgent.mockReset();
+    runPersonaAgent
+      .mockResolvedValueOnce({ findings: [], axeFindings: [], steps: [], pagesVisited: [], goalCompleted: true, totalSteps: 1 })
+      .mockRejectedValueOnce(new Error("browser closed"));
+    const result = await runMultiPersonaTest({ url: "http://localhost:3010/", personas, outputDir: outputDir(), allowPrivate: true, runAxe: false });
+    expect(result.scanCoverage?.executionFailures).toEqual([expect.objectContaining({ personaId: personas[1]!.id })]);
+  });
+});

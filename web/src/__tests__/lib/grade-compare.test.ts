@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GradeReport, GradeRuleHit } from "@engine/grader/score";
-import { compareGrades, compareScans, gradeResultPath, previousGradeToken } from "@/lib/grade-compare";
+import { compareGrades, compareScans, previousGradeToken } from "@/lib/grade-compare";
 
 const OLD = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NEW = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -88,9 +88,26 @@ describe("carrying the earlier grade", () => {
     expect(previousGradeToken(OLD.toUpperCase())).toBe(OLD);
     for (const bad of [undefined, "", "x", [OLD, NEW], `${OLD}/..`]) expect(previousGradeToken(bad)).toBeNull();
   });
-  it("adds it to the result address, never pointing a grade at itself", () => {
-    expect(gradeResultPath(NEW, OLD)).toBe(`/grade/${NEW}?from=${OLD}`);
-    expect(gradeResultPath(NEW, null)).toBe(`/grade/${NEW}`);
-    expect(gradeResultPath(NEW, NEW)).toBe(`/grade/${NEW}`);
+});
+
+describe("results that cannot be called fixed", () => {
+  const page = "https://a.com/";
+
+  it("keeps a hash route apart from the page it sits on", () => {
+    for (const route of ["#/settings", "#!/settings"]) {
+      const diff = compareGrades(report([page, `${page}${route}`], [rule("label", 1)]), report([page], []))!;
+      expect(diff).toMatchObject({ goneVerified: false, pagesNotRechecked: 1 });
+    }
+    const anchor = compareGrades(report([`${page}#main`], [rule("label", 1)]), report([page], []))!;
+    expect(anchor.goneVerified).toBe(true);
+  });
+
+  it("does not list a rule as gone when the later grade could not decide it", () => {
+    const after = report([page], [], {
+      perPage: [{ url: page, score: 100, violations: 0, manualChecks: [{ id: "color-contrast", help: "Contrast", nodes: 2 }] }],
+    });
+    const diff = compareGrades(report([page], [rule("color-contrast", 3), rule("label", 1)]), after)!;
+    expect(diff.gone.map((r) => r.id)).toEqual(["label"]);
+    expect(diff.unclear.map((r) => r.id)).toEqual(["color-contrast"]);
   });
 });

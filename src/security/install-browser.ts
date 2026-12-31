@@ -24,12 +24,26 @@ export function isYes(answer: string): boolean {
 }
 
 /**
+ * Headless commands launch a separate headless shell, not the build `executablePath()` names,
+ * so only a launch can tell whether it is there. `auth` also needs the headed build.
+ */
+async function browserMissing(): Promise<boolean> {
+  if (!existsSync(chromium.executablePath())) return true;
+  try {
+    await (await chromium.launch({ headless: true })).close();
+    return false;
+  } catch (error) {
+    return String(error).includes("Executable doesn't exist");
+  }
+}
+
+/**
  * Offers to install Chromium before a command starts, when it is missing. If the person
  * declines or the install fails, the command goes on and the launch error names the fix.
  * Writes to stderr only: stdout may be `--json` output.
  */
 export async function offerBrowserInstall(): Promise<void> {
-  if (!canOfferInstall() || existsSync(chromium.executablePath())) return;
+  if (!canOfferInstall() || !(await browserMissing())) return;
   const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
   let answer: string;
   try {
