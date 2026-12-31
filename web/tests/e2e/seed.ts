@@ -117,6 +117,48 @@ async function main() {
   ]);
   if (journeyErr) throw journeyErr;
 
+  // Two runs of the same URL, task and personas, so the later one has something to compare with.
+  const repeatUrl = "https://repeat.example.com/";
+  const walk = (runId: string, personaId: string, reached: boolean, pages: string[]) =>
+    [...pages, pages.at(-1)!].map((path, i) => {
+      const last = i === pages.length;
+      return {
+        test_run_id: runId,
+        persona_id: personaId,
+        step: i,
+        action: last ? "finish" : i === 0 ? "navigate" : "click",
+        detail: last ? (reached ? "achieved" : "blocked") : null,
+        reasoning: last && !reached ? "I cannot tell what to do next on this page." : "Looking for the price.",
+        goal_completed: reached,
+        page_url: new URL(path, repeatUrl).href,
+      };
+    });
+  const DAY = 86_400_000;
+  for (const [daysAgo, blockedFirst] of [[7, true], [0, false]] as const) {
+    const at = new Date(now.getTime() - daysAgo * DAY).toISOString();
+    const { data: repeat, error: repeatErr } = await admin
+      .from("test_runs")
+      .insert({
+        user_id: userId,
+        url: repeatUrl,
+        status: "completed",
+        task_success_achieved: 1,
+        task_success_total: 2,
+        persona_ids: ["first-time-visitor", "power-user-developer"],
+        created_at: at,
+        started_at: at,
+        completed_at: at,
+      })
+      .select("id")
+      .single();
+    if (repeatErr || !repeat) throw repeatErr ?? new Error("seed: repeat run not created");
+    const { error: walkErr } = await admin.from("journey_steps").insert([
+      ...walk(repeat.id, "first-time-visitor", !blockedFirst, ["/", "/pricing"]),
+      ...walk(repeat.id, "power-user-developer", blockedFirst, blockedFirst ? ["/", "/docs"] : ["/", "/docs", "/signup"]),
+    ]);
+    if (walkErr) throw walkErr;
+  }
+
   console.log(
     `seeded: user=${userId} project=${project.id} run=${run.id} (2 findings, 2 journey steps)`,
   );

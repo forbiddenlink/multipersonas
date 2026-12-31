@@ -163,6 +163,23 @@ describe("rankStuckPoints", () => {
     expect(ranked[1]!.peakFrustration).toBe(95);
   });
 
+  it("points at the blocked step, or the most frustrated one when the goal was reached", () => {
+    const a = journey("a", false, [
+      step(1, { pageUrl: "/form", frustration: 95 }),
+      step(2, { pageUrl: "/form", frustration: 65 }),
+      step(3, { action: "finish", detail: "blocked", pageUrl: "/form" }),
+    ]);
+    const b = journey("b", true, [
+      step(1, { pageUrl: "/form", frustration: 70 }),
+      step(2, { pageUrl: "/form", frustration: 75 }),
+      step(3, { action: "finish", detail: "achieved", pageUrl: "/done", frustration: 0 }),
+    ]);
+    expect(rankStuckPoints([a, b])[0]!.moments).toEqual([
+      { personaId: "a", stepIndex: pickEvidenceStep(a)!.index },
+      { personaId: "b", stepIndex: 1 },
+    ]);
+  });
+
   it("breaks ties by peak frustration", () => {
     const a = journey("a", false, [
       step(1, { pageUrl: "/x", frustration: 40 }),

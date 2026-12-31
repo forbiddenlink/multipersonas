@@ -116,6 +116,8 @@ export interface StuckPoint {
   personaIds: string[];
   blockedPersonaIds: string[];
   peakFrustration: number;
+  /** One replay position per persona: the step that best shows them stuck on this page. */
+  moments: { personaId: string; stepIndex: number }[];
 }
 
 /**
@@ -129,25 +131,28 @@ export function rankStuckPoints(
 ): StuckPoint[] {
   const byUrl = new Map<
     string,
-    { personas: Set<string>; blocked: Set<string>; peak: number }
+    { personas: Set<string>; blocked: Set<string>; peak: number; steps: Map<string, { index: number; frustration: number }> }
   >();
-  const touch = (url: string, personaId: string, frustration: number, blocked: boolean) => {
-    const entry = byUrl.get(url) ?? { personas: new Set(), blocked: new Set(), peak: 0 };
+  const touch = (url: string, personaId: string, index: number, frustration: number, blocked: boolean) => {
+    const entry = byUrl.get(url) ?? { personas: new Set(), blocked: new Set(), peak: 0, steps: new Map() };
     entry.personas.add(personaId);
     if (blocked) entry.blocked.add(personaId);
+    // The step where they were blocked wins; otherwise their most frustrated step.
+    const shown = entry.steps.get(personaId);
+    if (blocked || !shown || frustration > shown.frustration) entry.steps.set(personaId, { index, frustration });
     entry.peak = Math.max(entry.peak, frustration);
     byUrl.set(url, entry);
   };
 
   for (const j of journeys) {
-    for (const s of j.steps) {
+    j.steps.forEach((s, i) => {
       if (s.action !== "finish" && s.pageUrl && s.frustration >= STUCK_FRUSTRATION) {
-        touch(s.pageUrl, j.personaId, s.frustration, false);
+        touch(s.pageUrl, j.personaId, i, s.frustration, false);
       }
-    }
+    });
     if (!j.goalCompleted) {
       const ev = pickEvidenceStep(j);
-      if (ev?.pageUrl) touch(ev.pageUrl, j.personaId, ev.frustration, true);
+      if (ev?.pageUrl) touch(ev.pageUrl, j.personaId, ev.index, ev.frustration, true);
     }
   }
 
@@ -157,6 +162,7 @@ export function rankStuckPoints(
       personaIds: [...e.personas],
       blockedPersonaIds: [...e.blocked],
       peakFrustration: e.peak,
+      moments: [...e.steps].map(([personaId, s]) => ({ personaId, stepIndex: s.index })),
     }))
     .sort(
       (a, b) =>
