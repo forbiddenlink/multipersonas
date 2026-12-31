@@ -63,3 +63,24 @@ export function gradesForSite(grades: ClaimedGrade[], siteUrl: string): ClaimedG
   if (!key) return [];
   return grades.filter((grade) => siteKey(grade.entry_url) === key);
 }
+
+/**
+ * For each saved grade: whether it is the newest of its page, and the letter it moved from when
+ * the page's previous grade was different. Only the same URL is compared, because another page of
+ * the site is a different scan. Newest grade first, as `listGraderScansForUser` returns them.
+ */
+export function gradeTrend(grades: ClaimedGrade[]): Map<string, { latest: boolean; changedFrom: string | null }> {
+  return new Map(
+    grades.map((grade, i) => {
+      const samePage = (other: ClaimedGrade) => other.entry_url === grade.entry_url;
+      const previous = grades.slice(i + 1).find((other) => samePage(other) && other.letter)?.letter ?? null;
+      return [
+        grade.token,
+        {
+          latest: !grades.slice(0, i).some(samePage),
+          changedFrom: grade.letter && previous !== grade.letter ? previous : null,
+        },
+      ];
+    }),
+  );
+}

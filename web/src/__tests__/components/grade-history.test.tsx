@@ -28,10 +28,40 @@ describe("GradeHistory", () => {
         ]}
       />,
     );
-    expect(screen.getByRole("link", { name: /example.com/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /view the public grade for example.com/i })).toHaveAttribute(
       "href",
       "/grade/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
     expect(screen.getByText("B")).toBeInTheDocument();
+  });
+
+  it("shows how a page's grade moved and offers a re-grade once per page", () => {
+    const grade = (token: string, entry_url: string, letter: string | null, status = "completed") => ({
+      token,
+      entry_url,
+      letter,
+      status,
+      created_at: "2026-09-13T00:00:00.000Z",
+    });
+    render(
+      <GradeHistory
+        grades={[
+          grade("t4", "https://example.com/", "A"),
+          grade("t3", "https://example.com/", null, "failed"),
+          grade("t2", "https://example.com/", "C"),
+          grade("t1", "https://example.com/pricing", "D"),
+        ]}
+      />,
+    );
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent(/C.*to A/);
+    expect(rows[1]).toHaveTextContent("not graded");
+    expect(rows[2]).not.toHaveTextContent(/ to /);
+    expect(rows[3]).not.toHaveTextContent(/ to /);
+    const links = screen.getAllByRole("link", { name: /^Re-grade/ });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/grade?url=https%3A%2F%2Fexample.com%2F",
+      "/grade?url=https%3A%2F%2Fexample.com%2Fpricing",
+    ]);
   });
 });
