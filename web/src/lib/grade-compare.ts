@@ -145,7 +145,7 @@ export function compareGrades(before: GradeReport, after: GradeReport): GradeCom
 
 /**
  * Compare two stored scans. Both links are capability tokens the visitor already holds, but the
- * pair comes from the address bar, so check it: finished, same site, and in the right order.
+ * pair comes from a cookie the visitor can change, so check it: finished, same site, and in the right order.
  */
 export function compareScans(
   previous: ComparableScan | null,
