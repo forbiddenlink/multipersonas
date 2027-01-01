@@ -8,7 +8,7 @@
 # compiled binary crosses into the runtime image (no Go toolchain in the final layer).
 # See docs/ssrf-egress-hardening.md for why this exists (closes the DNS-rebinding
 # SSRF TOCTOU that app-level url-guard.ts cannot close in-process).
-FROM golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS smokescreen
+FROM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS smokescreen
 RUN go install github.com/stripe/smokescreen@v0.0.5-0.20260819101244-f03c477dc9f4
 
 FROM mcr.microsoft.com/playwright:v1.65.1-jammy@sha256:b0ee5ce5e14ac42c394c0564a0a30adbda052153c611561bb2d31263593d6dd8
