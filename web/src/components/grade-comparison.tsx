@@ -56,7 +56,7 @@ export function GradeComparisonBlock({
   comparison: GradeComparison;
   previousToken: string;
 }) {
-  const { before, after, gone, goneVerified, added, addedVerified, open, pagesNotRechecked } = comparison;
+  const { before, after, gone, goneVerified, unclear, added, addedVerified, open, pagesNotRechecked } = comparison;
   const goneWord = goneVerified ? "fixed" : "not seen this time";
   const addedWord = addedVerified ? "new" : "not seen before";
   const counts: [number, string][] = [
@@ -99,6 +99,7 @@ export function GradeComparisonBlock({
         rules={gone}
         detail={(rule) => `was ${elements(rule.before)}`}
       />
+      <Changes title="Needs a manual check" rules={unclear} detail={(rule) => `was ${elements(rule.before)}`} />
       <Changes
         title={addedVerified ? "New" : "Not seen before"}
         rules={added}

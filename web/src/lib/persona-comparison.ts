@@ -15,6 +15,7 @@ import {
   type OutcomeBadge,
   type OutcomeJourney,
 } from "@/lib/persona-outcomes";
+import type { ScanCoverage } from "@/lib/scan-coverage";
 
 /** A text-check run only gets "changed": not seeing the text does not prove a worse result. */
 export type OutcomeChange = "improved" | "worse" | "changed" | "same";
@@ -50,16 +51,34 @@ function outcomeChange(was: boolean, now: boolean, taskCheck: boolean): OutcomeC
   return now ? "improved" : "worse";
 }
 
+type ComparedRun = {
+  personaIds: string[];
+  journeys: OutcomeJourney[];
+  coverage?: ScanCoverage | null;
+};
+
+/**
+ * The walk broke before the goal, so it has no outcome. Older records do not name the persona:
+ * there, a walk that never ended on its own is treated as broken.
+ */
+function interrupted(journey: OutcomeJourney, coverage: ScanCoverage | null | undefined): boolean {
+  if (journey.goalCompleted || !coverage) return false;
+  const ended = journey.steps.some((s) => s.action === "finish" || s.action === "verify_task");
+  return coverage.executionFailures.some((f) => (f.personaId ? f.personaId === journey.personaId : !ended));
+}
+
 export function comparePersonaRuns(input: {
-  before: { personaIds: string[]; journeys: OutcomeJourney[] };
-  after: { personaIds: string[]; journeys: OutcomeJourney[] };
+  before: ComparedRun;
+  after: ComparedRun;
   taskCheck: boolean;
 }): PersonaComparison {
   const { before, after, taskCheck } = input;
-  const walked = (journeys: OutcomeJourney[]) =>
-    new Map(journeys.filter((j) => j.steps.length > 0).map((j) => [j.personaId, j]));
-  const beforeById = walked(before.journeys);
-  const afterById = walked(after.journeys);
+  const walked = ({ journeys, coverage }: ComparedRun) =>
+    new Map(
+      journeys.filter((j) => j.steps.length > 0 && !interrupted(j, coverage)).map((j) => [j.personaId, j]),
+    );
+  const beforeById = walked(before);
+  const afterById = walked(after);
 
   const personas: PersonaChange[] = [];
   const notCompared: string[] = [];

@@ -50,7 +50,9 @@ export function findRejection(schema: z.ZodObject, input: unknown): Rejection | 
 }
 
 const LEAKED_FIELD = /<\/\w+>\s*<parameter name="(\w+)">/;
-const TRAILING_TAGS = /(?:\s*<\/\w+>)+\s*$/;
+/** Closing tool-call wrappers at the end of a leaked field. HTML in the text stays. */
+const trailingTags = (...fields: string[]) =>
+  new RegExp(`(?:\\s*</(?:parameter|invoke|function_calls|${fields.join("|")})>)+\\s*$`);
 
 /**
  * Move a field the model wrote inside its neighbour back to where it belongs.
@@ -69,7 +71,7 @@ export function repairLeakedField(schema: z.ZodObject, input: unknown): unknown 
     const leak = typeof value === "string" ? LEAKED_FIELD.exec(value) : null;
     const target = leak?.[1];
     if (typeof value !== "string" || !leak || !target || !Object.hasOwn(schema.shape, target)) continue;
-    const text = value.slice(leak.index + leak[0].length).replace(TRAILING_TAGS, "").trim();
+    const text = value.slice(leak.index + leak[0].length).replace(trailingTags(field, target), "").trim();
     // More markup means more than one field leaked; leave that for the model to resend.
     if (args[target] || !text || LEAKED_FIELD.test(text)) continue;
     return { ...args, [field]: value.slice(0, leak.index).trim(), [target]: text };

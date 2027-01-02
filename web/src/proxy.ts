@@ -1,8 +1,36 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirectPath } from "@/lib/safe-redirect";
+import {
+  COMPARE_COOKIE,
+  compareCookieOptions,
+  previousGradeToken,
+  REGRADE_COOKIE,
+  REGRADE_COOKIE_OPTIONS,
+} from "@/lib/grade-compare";
+
+/**
+ * Older re-grade links put the earlier grade's token in ?from=. Move it into a cookie before
+ * the page, and its analytics, can see the address.
+ */
+function stripRegradeToken(request: NextRequest): NextResponse | null {
+  const route = /^\/grade(?:\/([^/]+))?\/?$/.exec(request.nextUrl.pathname);
+  const from = route && previousGradeToken(request.nextUrl.searchParams.get("from"));
+  if (!from) return null;
+  const url = request.nextUrl.clone();
+  url.searchParams.delete("from");
+  const response = NextResponse.redirect(url);
+  const secure = url.protocol === "https:";
+  const token = previousGradeToken(route[1]);
+  if (!route[1]) response.cookies.set(REGRADE_COOKIE, from, { ...REGRADE_COOKIE_OPTIONS, secure });
+  else if (token && token !== from) response.cookies.set(COMPARE_COOKIE, from, { ...compareCookieOptions(token), secure });
+  return response;
+}
 
 export async function proxy(request: NextRequest) {
+  const stripped = stripRegradeToken(request);
+  if (stripped) return stripped;
+
   let supabaseResponse = NextResponse.next({ request });
 
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {

@@ -87,7 +87,8 @@ describe("GradeForm", () => {
   it("carries the earlier grade through a re-grade so the result can compare them", async () => {
     const before = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const token = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-    window.history.pushState({}, "", `/grade?url=https%3A%2F%2Fexample.com%2F&from=${before}`);
+    window.history.pushState({}, "", "/grade?url=https%3A%2F%2Fexample.com%2F");
+    document.cookie = `pa_regrade_from=${before}; Path=/grade`;
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ token })));
 
     render(<GradeForm />);
@@ -95,7 +96,11 @@ describe("GradeForm", () => {
       fireEvent.click(screen.getByRole("button", { name: /grade this site/i }));
     });
 
-    expect(push).toHaveBeenCalledWith(`/grade/${token}?from=${before}`);
+    expect(push).toHaveBeenCalledWith(`/grade/${token}`);
+    // Carried to the new result page only, and no longer pending.
+    expect(document.cookie).not.toContain("pa_regrade_from");
+    window.history.pushState({}, "", `/grade/${token}`);
+    expect(document.cookie).toContain(`pa_compare_from=${before}`);
     window.history.pushState({}, "", "/");
   });
 

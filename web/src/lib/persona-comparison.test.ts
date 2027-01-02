@@ -122,3 +122,33 @@ describe("pickEarlierRun", () => {
     expect(pickEarlierRun({ persona_ids: ["a"] }, [candidate("x", ["b"])])).toBeNull();
   });
 });
+
+describe("comparePersonaRuns with an interrupted walk", () => {
+  const unfinished = { ...reached("a", "/"), goalCompleted: false };
+  const failure = (personaId?: string) => ({
+    checks: [],
+    executionFailures: [{ url: "/", error: "browser closed", ...(personaId ? { personaId } : {}) }],
+  });
+
+  it.each([["names the persona", failure("a")], ["is older and names nobody", failure()]])(
+    "does not call it worse when the record %s",
+    (_name, coverage) => {
+      const result = comparePersonaRuns({
+        before: run(reached("a", "/")),
+        after: { ...run(unfinished), coverage },
+        taskCheck: false,
+      });
+      expect(result.personas).toEqual([]);
+      expect(result.notCompared).toEqual(["a"]);
+    },
+  );
+
+  it("still compares a persona that another persona's failure does not touch", () => {
+    const result = comparePersonaRuns({
+      before: run(reached("a", "/")),
+      after: { ...run(unfinished), coverage: failure("b") },
+      taskCheck: false,
+    });
+    expect(result.personas.map((p) => p.change)).toEqual(["worse"]);
+  });
+});

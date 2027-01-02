@@ -7,7 +7,7 @@ const coverageSchema = z.object({
     status: z.enum(["scanned", "failed"]),
     error: z.string().optional(),
   })),
-  executionFailures: z.array(z.object({ url: z.string(), error: z.string() })),
+  executionFailures: z.array(z.object({ url: z.string(), error: z.string(), personaId: z.string().optional() })),
 });
 
 export type ScanCoverage = z.infer<typeof coverageSchema>;

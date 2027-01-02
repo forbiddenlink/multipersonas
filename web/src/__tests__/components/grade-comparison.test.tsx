@@ -13,6 +13,7 @@ const base: GradeComparison = {
   added: [],
   addedVerified: true,
   open: [{ id: "color-contrast", help: "Contrast", impact: "serious", before: 9, after: 4 }],
+  unclear: [],
   pagesNotRechecked: 0,
 };
 
@@ -23,6 +24,13 @@ describe("GradeComparisonBlock", () => {
     expect(screen.getByText("9 to 4 elements")).toBeInTheDocument();
     expect(screen.queryByText("New")).toBeNull();
     expect(screen.getByRole("link", { name: "See the earlier grade" })).toHaveAttribute("href", "/grade/abc");
+  });
+
+  it("lists a rule the later grade could not decide as a manual check", () => {
+    const unclear = [{ id: "color-contrast", help: "Contrast check", impact: "serious" as const, before: 3, after: 0 }];
+    render(<GradeComparisonBlock comparison={{ ...base, gone: [], open: [], unclear }} previousToken="abc" />);
+    expect(screen.getByText("Needs a manual check")).toBeInTheDocument();
+    expect(screen.getByText("Contrast check")).toBeInTheDocument();
   });
 
   it("never says fixed when an earlier page was not scanned again", () => {

@@ -26,12 +26,11 @@ export function xShareUrl(text: string, resultUrl: string): string {
 }
 
 /**
- * Path to the grade form prefilled with a URL for a re-grade. Pass the finished grade's token
- * and the new result shows what changed since it.
+ * Path to the grade form prefilled with a URL for a re-grade. The earlier grade's token never
+ * goes here: it is a credential. RegradeLink carries it in a cookie.
  */
-export function regradePath(entryUrl: string, fromToken?: string): string {
-  const path = `/grade?url=${encodeURIComponent(entryUrl)}`;
-  return fromToken ? `${path}&from=${encodeURIComponent(fromToken)}` : path;
+export function regradePath(entryUrl: string): string {
+  return `/grade?url=${encodeURIComponent(entryUrl)}`;
 }
 
 /**

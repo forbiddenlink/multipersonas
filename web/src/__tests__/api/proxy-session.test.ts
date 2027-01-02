@@ -52,3 +52,22 @@ describe("proxy matcher", () => {
     expect(matches(path)).toBe(true);
   });
 });
+
+describe("older re-grade links with ?from=", () => {
+  const before = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const token = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+  it("moves the earlier token from a result address into a cookie for that page", async () => {
+    const response = await proxy(new NextRequest(`https://personaudit.com/grade/${token}?from=${before}`));
+    expect(response.headers.get("location")).toBe(`https://personaudit.com/grade/${token}`);
+    expect(response.cookies.get("pa_compare_from")).toMatchObject({ value: before, path: `/grade/${token}` });
+  });
+
+  it("moves it off the grade form address and keeps the prefilled URL", async () => {
+    const response = await proxy(
+      new NextRequest(`https://personaudit.com/grade?url=https%3A%2F%2Fexample.com&from=${before}`),
+    );
+    expect(response.headers.get("location")).toBe("https://personaudit.com/grade?url=https%3A%2F%2Fexample.com");
+    expect(response.cookies.get("pa_regrade_from")).toMatchObject({ value: before, path: "/grade" });
+  });
+});

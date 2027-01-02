@@ -274,7 +274,10 @@ export async function runMultiPersonaTest(options: TestOptions): Promise<TestRes
   const scanCoverage: ScanCoverage | undefined = runAxe || personaResults.some((r) => r.agentResult.scanCoverage)
     ? {
       checks: personaResults.flatMap((r) => r.agentResult.scanCoverage?.checks ?? []),
-      executionFailures: personaResults.flatMap((r) => r.agentResult.scanCoverage?.executionFailures ?? []),
+      executionFailures: personaResults.flatMap((r) =>
+        (r.agentResult.scanCoverage?.executionFailures ?? []).map((f) =>
+          // With one persona there is nobody else it could belong to.
+          personaResults.length > 1 ? { ...f, personaId: r.persona.id } : f)),
     }
     : undefined;
 
