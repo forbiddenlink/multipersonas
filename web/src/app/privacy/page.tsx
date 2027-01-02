@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         eyebrow="Privacy policy"
         title="What we collect, and what we don't do"
         mark="what we don't do"
-        lastReviewed="25 December 2026"
+        lastReviewed="2 January 2027"
         toc={[
           { id: "collect", label: "What we collect" },
           { id: "subprocessors", label: "Subprocessors" },
@@ -127,8 +127,10 @@ export default function PrivacyPage() {
         <p>
           We do not sell your data. We do not use advertising trackers. When product analytics
           are enabled, they are limited to privacy-conservative pageview and product-flow
-          analytics; otherwise we set no non-essential cookies (only the session cookie
-          required to keep you signed in).
+          analytics; otherwise we set no non-essential cookies. We set the session cookie
+          required to keep you signed in. If you grade a page again from its result, we also set
+          a cookie that links the new grade to the earlier one, so we can show you what changed.
+          It lasts up to 30 minutes until the new grade starts, then 30 days on that result page.
         </p>
 
         <h2>Contact</h2>
