@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { EmptyPrompt } from "@/components/forensic/empty-prompt";
 import type { ClaimedGrade } from "@/lib/grade";
+import { gradeTrend, regradePath } from "@/lib/grade-share";
 
 function hostname(url: string): string {
   try {
@@ -28,6 +29,8 @@ export function GradeHistory({ grades }: { grades: ClaimedGrade[] }) {
     );
   }
 
+  const trend = gradeTrend(grades);
+
   return (
     <div
       tabIndex={0}
@@ -35,7 +38,7 @@ export function GradeHistory({ grades }: { grades: ClaimedGrade[] }) {
       aria-label="Saved grades table"
       className="min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
     >
-      <table className="w-full min-w-[26rem] border-collapse text-left text-sm">
+      <table className="w-full border-collapse text-left text-sm sm:min-w-[26rem]">
         <caption className="sr-only">Saved grades by host and path, date, status, and letter grade</caption>
         <thead>
           <tr className="border-b-2 border-foreground">
@@ -56,7 +59,7 @@ export function GradeHistory({ grades }: { grades: ClaimedGrade[] }) {
         <tbody>
           {grades.map((grade) => (
             <tr key={grade.token} className="border-b border-border">
-              <th scope="row" className="py-3 pr-4 font-normal">
+              <th scope="row" className="w-full max-w-0 py-3 pr-4 font-normal">
                 <Link
                   href={`/grade/${grade.token}`}
                   aria-label={`View the public grade for ${hostname(grade.entry_url)}${pathOf(grade.entry_url) ?? ""}`}
@@ -79,18 +82,35 @@ export function GradeHistory({ grades }: { grades: ClaimedGrade[] }) {
                   {grade.status}
                 </p>
               </th>
-              <td className="hidden py-3 pr-4 text-xs text-muted-foreground sm:table-cell">
+              <td className="hidden whitespace-nowrap py-3 pr-4 text-xs text-muted-foreground sm:table-cell">
                 {new Date(grade.created_at).toLocaleDateString(undefined, {
                   year: "numeric",
                   month: "short",
                   day: "numeric",
                 })}
               </td>
-              <td className="hidden py-3 pr-4 text-xs text-muted-foreground sm:table-cell">
+              <td className="hidden whitespace-nowrap py-3 pr-4 text-xs text-muted-foreground sm:table-cell">
                 {grade.status}
               </td>
-              <td className="py-3 text-right font-mono font-medium tabular-nums text-foreground">
+              <td className="whitespace-nowrap py-3 text-right font-mono font-medium tabular-nums text-foreground">
+                {trend.get(grade.token)?.changedFrom ? (
+                  <span className="font-normal text-muted-foreground">
+                    {trend.get(grade.token)?.changedFrom} <span aria-hidden="true">&rarr;</span>
+                    <span className="sr-only">to</span>{" "}
+                  </span>
+                ) : null}
                 {grade.letter ?? "not graded"}
+                {trend.get(grade.token)?.latest ? (
+                  <div>
+                    <Link
+                      href={regradePath(grade.entry_url)}
+                      aria-label={`Re-grade ${hostname(grade.entry_url)}${pathOf(grade.entry_url) ?? ""}`}
+                      className="text-link inline-flex min-h-6 items-center font-sans text-xs font-normal"
+                    >
+                      Re-grade
+                    </Link>
+                  </div>
+                ) : null}
               </td>
             </tr>
           ))}
